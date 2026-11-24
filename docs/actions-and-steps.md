@@ -106,6 +106,10 @@ everyone, and a worker whose settings change mid-pile simply works it the new wa
 
 A ladder here is the same `{Factors, Floors}` shape `Pace.Ladder` and `ContributionScale` use: the
 factors are summed, the highest floor the sum reaches supplies its `Scale`, and no floor reached is 1.
+A floor may also carry `Conditions` (factor bounds, every one of which the worker must pass): a floor
+whose bounds fail is passed over, so the worker is held on the next floor down they do reach. That is
+how a better tool pays its floor only from a reading the bound names, such as
+`{ "Min": 22, "Scale": 2.0, "Conditions": [ { "Factor": "yourmod:craft_rank", "Min": 25 } ] }`.
 A gate here passes only on a clear pass, so author it opt-in: a technique turns ON for the worker the
 gate names (`Min: 1` on their reading), and everyone else, and every server where the reading is
 unknown, runs the action as authored.

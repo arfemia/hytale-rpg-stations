@@ -288,6 +288,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-pace-ladder"></a>
 #### ActionAsset.Pace.Ladder
@@ -401,6 +402,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-worker-hold-mount"></a>
 ##### ActionAsset.Worker.Hold.Mount
@@ -424,6 +426,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-recipe-fallback-craftingshare-ladder"></a>
 ###### ActionAsset.Recipe.Fallback.CraftingShare.Ladder
@@ -440,6 +443,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-worker-hold-mount-entity"></a>
 ###### ActionAsset.Worker.Hold.Mount.Entity
@@ -457,6 +461,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-worker-hold-mount-entity-offset"></a>
 ###### ActionAsset.Worker.Hold.Mount.Entity.Offset
@@ -688,6 +693,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-pace-ladder"></a>
 #### ActionDef.Pace.Ladder
@@ -801,6 +807,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-worker-hold-mount"></a>
 ##### ActionDef.Worker.Hold.Mount
@@ -824,6 +831,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-recipe-fallback-craftingshare-ladder"></a>
 ###### ActionDef.Recipe.Fallback.CraftingShare.Ladder
@@ -840,6 +848,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-worker-hold-mount-entity"></a>
 ###### ActionDef.Worker.Hold.Mount.Entity
@@ -857,6 +866,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-worker-hold-mount-entity-offset"></a>
 ###### ActionDef.Worker.Hold.Mount.Entity.Offset
@@ -1946,6 +1956,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-pace-ladder"></a>
 #### ExtensionAsset.Pace.Ladder
@@ -2097,6 +2108,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-recipe-conversions-item-doneness"></a>
 ##### ExtensionAsset.Recipe.Conversions[].Doneness
@@ -2174,6 +2186,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-tool-durability-ladder-floors-item"></a>
 ###### ExtensionAsset.Tool.Durability.Ladder.Floors[]
@@ -2182,6 +2195,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-recipe-fallback-craftingshare-ladder-floors-item"></a>
 ###### ExtensionAsset.Recipe.Fallback.CraftingShare.Ladder.Floors[]
@@ -2190,6 +2204,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="type-settingsasset"></a>
 ## SettingsAsset

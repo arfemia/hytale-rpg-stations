@@ -7,13 +7,15 @@ import com.hypixel.hytale.codec.Codec;
 import com.hypixel.hytale.codec.KeyedCodec;
 import com.hypixel.hytale.codec.builder.BuilderCodec;
 import com.hypixel.hytale.codec.codecs.array.ArrayCodec;
+import com.ziggfreed.common.factor.FactorCondition;
 import com.ziggfreed.common.factor.FactorFormula;
 
 /**
  * The per-action multiplier ladder over an action's {@code Work.PerCycleContributions} amounts:
  * sum {@link #factors} (the shared weighted-term sum), look the result up against {@link #floors},
  * and multiply every per-cycle amount by the reached floor's {@code Scale}. No floor reached (or no
- * ladder authored at all) is the neutral {@code 1.0}.
+ * ladder authored at all) is the neutral {@code 1.0}. A floor may also ask {@code Conditions} of the
+ * worker; one whose bounds fail is passed over, so the worker is held on the next floor down they reach.
  *
  * <p><b>Same {@code {Factors, Floors}} shape, same rules, as a loot roll's own ladder</b>: an
  * absent/empty {@code Factors} resolves the value to {@code 0.0}, a floor's {@code Min}
@@ -86,10 +88,15 @@ public final class ContributionScale {
         return floors;
     }
 
-    /** One {@code {Min, Scale}} multiplier threshold. */
+    /**
+     * One {@code {Min, Scale}} multiplier threshold, with optional {@code Conditions} the worker must also pass for
+     * the floor to count as reached: a floor whose bounds fail is passed over, so the worker is held on the next floor
+     * down they do reach, the way a soft gate works (a better tool pays its floor only from a level its bound names).
+     */
     public static final class Floor {
         @Nullable protected Double min;
         @Nullable protected Double scale;
+        @Nullable protected FactorCondition[] conditions;
 
         public static final BuilderCodec<Floor> CODEC = BuilderCodec.builder(Floor.class, Floor::new)
                 .appendInherited(new KeyedCodec<>("Min", Codec.DOUBLE, false),
@@ -99,14 +106,31 @@ public final class ContributionScale {
                         (o, v) -> o.scale = v, o -> o.scale, (o, p) -> o.scale = p.scale)
                 .documentation("The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral).")
                 .addValidator(CodecWarnValidators.nonNegative("ContributionScale.Floors[].Scale should not be negative.")).add()
+                .appendInherited(new KeyedCodec<>("Conditions",
+                                new ArrayCodec<>(Conditions.CODEC, FactorCondition[]::new), false),
+                        (o, v) -> o.conditions = v, o -> o.conditions, (o, p) -> o.conditions = p.conditions)
+                .documentation("Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min.").add()
                 .build();
 
         @Nonnull
         public static Floor of(@Nullable Double min, @Nullable Double scale) {
+            return of(min, scale, null);
+        }
+
+        /** Java-side factory with the floor's own {@code Conditions}. */
+        @Nonnull
+        public static Floor of(@Nullable Double min, @Nullable Double scale, @Nullable FactorCondition[] conditions) {
             Floor f = new Floor();
             f.min = min;
             f.scale = scale;
+            f.conditions = conditions;
             return f;
+        }
+
+        /** The bounds the worker must also pass for this floor to count as reached; null or empty asks none. */
+        @Nullable
+        public FactorCondition[] getConditions() {
+            return conditions;
         }
 
         @Nullable

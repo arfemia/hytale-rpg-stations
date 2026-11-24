@@ -3744,6 +3744,10 @@ public final class StationValidator {
             double[] mins = new double[floors.length];
             for (int i2 = 0; i2 < floors.length; i2++) {
                 mins[i2] = floors[i2] != null ? floors[i2].effectiveMin() : Double.NaN;
+                if (floors[i2] != null) {
+                    checkConditionFactors(floors[i2].getConditions(), label + ".Floors[" + i2 + "].Conditions", id,
+                            factorKnown, out);
+                }
             }
             warnDuplicateMins(mins, label, id, out);
         }
