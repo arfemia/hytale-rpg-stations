@@ -16,6 +16,7 @@ import com.hypixel.hytale.assetstore.AssetExtraInfo;
 import com.hypixel.hytale.assetstore.JsonAsset;
 import com.hypixel.hytale.codec.util.RawJsonReader;
 import com.ziggfreed.common.loot.LootableAsset;
+import com.ziggfreed.common.ui.form.OwnerFormAsset;
 import com.ziggfreed.common.loot.stamp.RollPoolAsset;
 import com.ziggfreed.common.progress.asset.ObjectiveKindAsset;
 import com.ziggfreed.common.stats.gearset.GearSetAsset;
@@ -85,7 +86,9 @@ public class ShippedAssetDecodeTest {
             Map.entry("Settings", (body, key) -> RpgStationsSettingsAsset.CODEC.decodeAndInheritJsonAsset(
                     RawJsonReader.fromJsonString(body), null, info(RpgStationsSettingsAsset.class, key))),
             Map.entry("ProtectLists", (body, key) -> ProtectListAsset.CODEC.decodeAndInheritJsonAsset(
-                    RawJsonReader.fromJsonString(body), null, info(ProtectListAsset.class, key))));
+                    RawJsonReader.fromJsonString(body), null, info(ProtectListAsset.class, key))),
+            Map.entry("OwnerForms", (body, key) -> OwnerFormAsset.CODEC.decodeAndInheritJsonAsset(
+                    RawJsonReader.fromJsonString(body), null, info(OwnerFormAsset.class, key))));
 
     /** This jar's own shipped assets: its own stores, and what it ships into the shared library's stores. */
     private static final List<Path> JAR_ROOTS = List.of(

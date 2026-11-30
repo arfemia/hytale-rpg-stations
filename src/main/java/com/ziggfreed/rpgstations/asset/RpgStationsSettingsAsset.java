@@ -25,8 +25,8 @@ import com.hypixel.hytale.codec.schema.metadata.ui.UIEditorSectionStart;
  * Server/RpgStations/Settings/Settings.json}, ONE fixed id ({@link #ID}), jar default (this
  * jar ships {@code Settings.json} with every leaf explicit) plus pack-overridable (a pack layers
  * its own {@code Settings.json} over the jar default via the normal Pattern-A store merge - the
- * mob-scaling asset-codec-config paradigm; no loose Gson blob, no owner-file write-back in
- * 1.0.0). Independently composable, orthogonal knobs throughout.
+ * mob-scaling asset-codec-config paradigm; no loose Gson blob; the server owner's settings.json lands over it leaf by
+ * leaf, see {@code owner.RpgStationsOwnerMenu}). Independently composable, orthogonal knobs throughout.
  *
  * <pre>{@code
  * {

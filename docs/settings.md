@@ -42,7 +42,7 @@ The top-level knobs (`Enabled`, `SummaryHud`, `Limits`, `Moments`, `Refusals`) a
 and composable - disabling the summary HUD does not disable the engine, and vice versa. Every leaf
 is nullable within the one file, but the server reads ONE settings file: the jar's default and
 each pack's `Settings.json` go through the asset store's own merge, and the one file that survives
-it is the whole of the settings (there is no owner layer here), so a pack's file replaces the
+it is the whole of the settings (the server owner's own `settings.json` then lands over it leaf by leaf), so a pack's file replaces the
 jar's whole rather than merging with it, and a pack that wants the jar's `Refused` cue beside its
 own changes authors both in its file. `Limits` is
 deliberately unauthored in the jar default: every leaf means unlimited when absent, and the right

@@ -1,0 +1,72 @@
+{
+  "$Comment": "RPG Stations' ladders screen on the owner menu (/zigadmin): one row per station extension, each opening the floors of the ladders it carries, one list per ladder; saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next station session uses it. Reset takes yours back out. Every word is a key of rpgstations.lang. A ladder an extension does not carry reads empty and a row typed there is refused.",
+  "Title": "rpgstations.form.ladders.title",
+  "Description": "rpgstations.form.ladders.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 150,
+  "File": "RpgStations/extensions.json",
+  "Entries": {},
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.ladders.heading.contribution",
+      "Note": "rpgstations.form.ladders.note.contribution",
+      "Fields": [
+        {
+          "Path": "ContributionLadderWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.ladders.contribution_ladder_words",
+          "Hint": "rpgstations.form.ladders.contribution_ladder_words.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.ladders.heading.pace",
+      "Note": "rpgstations.form.ladders.note.pace",
+      "Fields": [
+        {
+          "Path": "PaceLadderWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.ladders.pace_ladder_words",
+          "Hint": "rpgstations.form.ladders.pace_ladder_words.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.ladders.heading.yield",
+      "Note": "rpgstations.form.ladders.note.yield",
+      "Fields": [
+        {
+          "Path": "YieldLadderWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.ladders.yield_ladder_words",
+          "Hint": "rpgstations.form.ladders.yield_ladder_words.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.ladders.heading.wear",
+      "Note": "rpgstations.form.ladders.note.wear",
+      "Fields": [
+        {
+          "Path": "WearLadderWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.ladders.wear_ladder_words",
+          "Hint": "rpgstations.form.ladders.wear_ladder_words.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.ladders.heading.share",
+      "Note": "rpgstations.form.ladders.note.share",
+      "Fields": [
+        {
+          "Path": "ShareLadderWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.ladders.share_ladder_words",
+          "Hint": "rpgstations.form.ladders.share_ladder_words.hint"
+        }
+      ]
+    }
+  ]
+}

@@ -44,6 +44,7 @@ import com.ziggfreed.rpgstations.command.RpgStationsCommand;
 import com.ziggfreed.rpgstations.interaction.StationRetrieveInteraction;
 import com.ziggfreed.rpgstations.interaction.StationUseInteraction;
 import com.ziggfreed.rpgstations.loot.StationRewardKinds;
+import com.ziggfreed.rpgstations.owner.RpgStationsOwnerMenu;
 import com.ziggfreed.rpgstations.progression.StationProgressProducers;
 import com.ziggfreed.rpgstations.station.ActionCatalog;
 import com.ziggfreed.rpgstations.station.ExtensionCatalog;
@@ -128,6 +129,7 @@ public class RpgStationsPlugin extends JavaPlugin {
         RpgStationsApi.set(RpgStationsApiImpl.getInstance());
         FactorRegistryImpl.getInstance().registerBuiltins();
         registerRewardKinds();
+        RpgStationsOwnerMenu.register(getDataDirectory());
         registerExtensionSources();
         registerStationAssetStore();
         registerActionAssetStore();
@@ -481,7 +483,8 @@ public class RpgStationsPlugin extends JavaPlugin {
         for (Map.Entry<String, ExtensionAsset> entry : assetMap.getAssetMap().entrySet()) {
             layer.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
         }
-        ExtensionCatalog.getInstance().fold(layer, false);
+        // The server owner's extensions.json is read over the packs' extensions, then the catalog folds the result.
+        RpgStationsOwnerMenu.mergeExtensions(layer);
         Log.info("Extension asset layer: folded " + layer.size() + " extension(s) into ExtensionCatalog: "
                 + layer.keySet());
     }
@@ -576,7 +579,8 @@ public class RpgStationsPlugin extends JavaPlugin {
         for (Map.Entry<String, RpgStationsSettingsAsset> entry : assetMap.getAssetMap().entrySet()) {
             layer.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
         }
-        SettingsCatalog.getInstance().fold(layer, false);
+        // The server owner's settings.json is read over the packs' settings, then the catalog folds the result.
+        RpgStationsOwnerMenu.mergeSettings(layer);
         Log.info("Settings asset layer: folded " + layer.size() + " settings entry(ies), Enabled="
                 + SettingsCatalog.getInstance().current().isEnabled());
     }

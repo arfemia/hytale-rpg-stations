@@ -1,0 +1,91 @@
+{
+  "$Comment": "RPG Stations' yield screen on the owner menu (/zigadmin): one row per station extension that sets a recipe overlay, each opening how many conversions run in one cycle and the yield of each; saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next station session uses it. Reset takes yours back out. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.yield.title",
+  "Description": "rpgstations.form.yield.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 120,
+  "File": "RpgStations/extensions.json",
+  "Entries": {
+    "Having": "Recipe"
+  },
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.yield.heading.batch",
+      "Fields": [
+        {
+          "Path": "Recipe.Batch.Min",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.yield.recipe_batch_min",
+          "Hint": "rpgstations.form.yield.recipe_batch_min.hint",
+          "Min": 1,
+          "Max": 50
+        },
+        {
+          "Path": "Recipe.Batch.Max",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.yield.recipe_batch_max",
+          "Hint": "rpgstations.form.yield.recipe_batch_max.hint",
+          "Min": 1,
+          "Max": 50
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.yield.heading.fallback",
+      "Fields": [
+        {
+          "Path": "Recipe.Fallback.CraftingShare.Share",
+          "Kind": "Number",
+          "Label": "rpgstations.form.yield.recipe_fallback_crafting_share_share",
+          "Hint": "rpgstations.form.yield.recipe_fallback_crafting_share_share.hint",
+          "Min": 0,
+          "Max": 1
+        },
+        {
+          "Path": "Recipe.Fallback.EssenceOnly.Enabled",
+          "Kind": "Switch",
+          "Label": "rpgstations.form.yield.recipe_fallback_essence_only_enabled",
+          "Hint": "rpgstations.form.yield.recipe_fallback_essence_only_enabled.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.yield.heading.yield",
+      "Fields": [
+        {
+          "Path": "Recipe.Yield.Base",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.yield.recipe_yield_base",
+          "Hint": "rpgstations.form.yield.recipe_yield_base.hint",
+          "Min": 0,
+          "Max": 1000
+        },
+        {
+          "Path": "Recipe.Yield.Scale",
+          "Kind": "Number",
+          "Label": "rpgstations.form.yield.recipe_yield_scale",
+          "Hint": "rpgstations.form.yield.recipe_yield_scale.hint",
+          "Min": 0,
+          "Max": 100
+        },
+        {
+          "Path": "Recipe.Yield.Min",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.yield.recipe_yield_min",
+          "Hint": "rpgstations.form.yield.recipe_yield_min.hint",
+          "Min": 0,
+          "Max": 1000
+        },
+        {
+          "Path": "Recipe.Yield.Max",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.yield.recipe_yield_max",
+          "Hint": "rpgstations.form.yield.recipe_yield_max.hint",
+          "Min": 0,
+          "Max": 10000
+        }
+      ]
+    }
+  ]
+}

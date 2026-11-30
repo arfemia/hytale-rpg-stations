@@ -1,0 +1,58 @@
+{
+  "$Comment": "RPG Stations' unattended work screen on the owner menu (/zigadmin): one row per station extension that sets unattended work, each opening its switch, its cycle ceilings and the base of its load and gather counts; saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next station session uses it. Reset takes yours back out. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.work.title",
+  "Description": "rpgstations.form.work.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 130,
+  "File": "RpgStations/extensions.json",
+  "Entries": {
+    "Having": "Work.Unattended"
+  },
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.work.heading.unattended",
+      "Note": "rpgstations.form.work.note.unattended",
+      "Fields": [
+        {
+          "Path": "Work.Unattended.Enabled",
+          "Kind": "Switch",
+          "Label": "rpgstations.form.work.work_unattended_enabled",
+          "Hint": "rpgstations.form.work.work_unattended_enabled.hint"
+        },
+        {
+          "Path": "Work.Unattended.MaxCycles",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.work.work_unattended_max_cycles",
+          "Hint": "rpgstations.form.work.work_unattended_max_cycles.hint",
+          "Min": 1,
+          "Max": 10000
+        },
+        {
+          "Path": "Work.Unattended.CatchUpMaxMs",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.work.work_unattended_catch_up_max_ms",
+          "Hint": "rpgstations.form.work.work_unattended_catch_up_max_ms.hint",
+          "Min": 1000,
+          "Max": 2000000000
+        },
+        {
+          "Path": "Work.Unattended.MaxQuantity.Base",
+          "Kind": "Number",
+          "Label": "rpgstations.form.work.work_unattended_max_quantity_base",
+          "Hint": "rpgstations.form.work.work_unattended_max_quantity_base.hint",
+          "Min": 0,
+          "Max": 100000
+        },
+        {
+          "Path": "Work.Unattended.GatherMaxCycles.Base",
+          "Kind": "Number",
+          "Label": "rpgstations.form.work.work_unattended_gather_max_cycles_base",
+          "Hint": "rpgstations.form.work.work_unattended_gather_max_cycles_base.hint",
+          "Min": 1,
+          "Max": 10000
+        }
+      ]
+    }
+  ]
+}

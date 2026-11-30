@@ -1,0 +1,43 @@
+{
+  "$Comment": "RPG Stations' tool wear screen on the owner menu (/zigadmin): one row per station extension that sets tool wear, each opening the wear per swing and per cycle and the worn-out limit; saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next station session uses it. Reset takes yours back out. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.wear.title",
+  "Description": "rpgstations.form.wear.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 140,
+  "File": "RpgStations/extensions.json",
+  "Entries": {
+    "Having": "Tool.Durability"
+  },
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.wear.heading.wear",
+      "Fields": [
+        {
+          "Path": "Tool.Durability.PerSwing",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.wear.tool_durability_per_swing",
+          "Hint": "rpgstations.form.wear.tool_durability_per_swing.hint",
+          "Min": 0,
+          "Max": 1000
+        },
+        {
+          "Path": "Tool.Durability.PerCycle",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.wear.tool_durability_per_cycle",
+          "Hint": "rpgstations.form.wear.tool_durability_per_cycle.hint",
+          "Min": 0,
+          "Max": 1000
+        },
+        {
+          "Path": "Tool.Durability.MinStartPercent",
+          "Kind": "Number",
+          "Label": "rpgstations.form.wear.tool_durability_min_start_percent",
+          "Hint": "rpgstations.form.wear.tool_durability_min_start_percent.hint",
+          "Min": 0,
+          "Max": 100
+        }
+      ]
+    }
+  ]
+}

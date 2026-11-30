@@ -1,0 +1,44 @@
+{
+  "$Comment": "RPG Stations' pace screen on the owner menu (/zigadmin): one row per station extension that sets a pace, each opening the stretch on its cycle length and the shortest and longest it may reach; saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next station session uses it. Reset takes yours back out. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.pace.title",
+  "Description": "rpgstations.form.pace.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 110,
+  "File": "RpgStations/extensions.json",
+  "Entries": {
+    "Having": "Pace"
+  },
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.pace.heading.pace",
+      "Note": "rpgstations.form.pace.note.pace",
+      "Fields": [
+        {
+          "Path": "Pace.Stretch",
+          "Kind": "Number",
+          "Label": "rpgstations.form.pace.pace_stretch",
+          "Hint": "rpgstations.form.pace.pace_stretch.hint",
+          "Min": 0.1,
+          "Max": 20
+        },
+        {
+          "Path": "Pace.Clamp.Min",
+          "Kind": "Number",
+          "Label": "rpgstations.form.pace.pace_clamp_min",
+          "Hint": "rpgstations.form.pace.pace_clamp_min.hint",
+          "Min": 0.01,
+          "Max": 20
+        },
+        {
+          "Path": "Pace.Clamp.Max",
+          "Kind": "Number",
+          "Label": "rpgstations.form.pace.pace_clamp_max",
+          "Hint": "rpgstations.form.pace.pace_clamp_max.hint",
+          "Min": 0.01,
+          "Max": 20
+        }
+      ]
+    }
+  ]
+}

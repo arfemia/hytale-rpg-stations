@@ -1,0 +1,117 @@
+package com.ziggfreed.rpgstations.owner;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import javax.annotation.Nonnull;
+
+import com.ziggfreed.common.owner.OwnerFileBindings;
+import com.ziggfreed.common.owner.OwnerLift;
+import com.ziggfreed.common.ui.owner.OwnerMenu;
+import com.ziggfreed.rpgstations.asset.ExtensionAsset;
+import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
+import com.ziggfreed.rpgstations.i18n.RpgMsg;
+import com.ziggfreed.rpgstations.station.ExtensionCatalog;
+import com.ziggfreed.rpgstations.station.SettingsCatalog;
+
+/**
+ * This mod's section of the owner menu ({@code /zigadmin}) and the owner files its forms write: the engine settings
+ * ({@code settings.json}) and the station extensions ({@code extensions.json}), each in the mod's data folder
+ * ({@link RpgStationsOwnerFile}). The forms themselves are data
+ * ({@code Server/ZiggfreedCommon/OwnerForms/RpgStations/*.json}) and name the section by id; a pack may ship forms over
+ * the same files.
+ *
+ * <p>The extension file's word lifts ({@link ExtensionOwnerLifts}) give a form the two lists of rows an owner file takes
+ * whole: {@value #CONTRIBUTION_WORDS} (a station action's per-cycle contribution rows, named by their {@code Param})
+ * and one {@code ...LadderWords} path for each ladder of floors.
+ */
+public final class RpgStationsOwnerMenu {
+
+    /** This mod's section of the owner menu, by its id: what its owner forms' {@code Section} names. */
+    public static final String SECTION = "rpgstations";
+
+    /** The section's place on the owner menu, after Mob Scaling's and Kweebec Nightmare's. */
+    public static final int SECTION_ORDER = 320;
+
+    /** The lang key of the section's heading. */
+    public static final String SECTION_KEY = "ui.owner.section";
+
+    /** The owner file an owner form names for the engine settings. */
+    public static final String SETTINGS_BINDING = RpgStationsOwnerFile.bindingId("settings.json");
+
+    /** The owner file an owner form (this mod's or a pack's) names for the station extensions. */
+    public static final String EXTENSIONS_BINDING = RpgStationsOwnerFile.bindingId("extensions.json");
+
+    /** The form path of an extension's per-cycle contribution rows, one {@code Param=Amount} word per row. */
+    public static final String CONTRIBUTION_WORDS = "ContributionWords";
+
+    /** The form path of the ladder over the contribution amounts, one {@code Min=Scale} word per floor. */
+    public static final String CONTRIBUTION_LADDER_WORDS = "ContributionLadderWords";
+
+    /** The form path of an extension's pace ladder. */
+    public static final String PACE_LADDER_WORDS = "PaceLadderWords";
+
+    /** The form path of an extension's yield ladder. */
+    public static final String YIELD_LADDER_WORDS = "YieldLadderWords";
+
+    /** The form path of an extension's tool wear ladder. */
+    public static final String WEAR_LADDER_WORDS = "WearLadderWords";
+
+    /** The form path of an extension's crafting share ladder. */
+    public static final String SHARE_LADDER_WORDS = "ShareLadderWords";
+
+    private static final RpgStationsAssetStore<RpgStationsSettingsAsset> SETTINGS_ASSETS = new RpgStationsAssetStore<>();
+    private static final RpgStationsAssetStore<ExtensionAsset> EXTENSION_ASSETS = new RpgStationsAssetStore<>();
+
+    private static final RpgStationsOwnerFile<RpgStationsSettingsAsset> SETTINGS = new RpgStationsOwnerFile<>(
+            "settings.json", "settings", RpgStationsSettingsAsset.class, RpgStationsSettingsAsset.CODEC,
+            SETTINGS_ASSETS, RpgStationsOwnerMenu::refoldSettings);
+
+    private static final RpgStationsOwnerFile<ExtensionAsset> EXTENSIONS = new RpgStationsOwnerFile<>(
+            "extensions.json", "extension", ExtensionAsset.class, ExtensionAsset.CODEC, EXTENSION_ASSETS,
+            RpgStationsOwnerMenu::refoldExtensions, extensionLifts());
+
+    private RpgStationsOwnerMenu() {
+    }
+
+    @Nonnull
+    private static List<OwnerLift> extensionLifts() {
+        return List.of(
+                ExtensionOwnerLifts.contributions(CONTRIBUTION_WORDS, "PerCycleContributions"),
+                ExtensionOwnerLifts.ladder(CONTRIBUTION_LADDER_WORDS, "ContributionScale.Floors"),
+                ExtensionOwnerLifts.ladder(PACE_LADDER_WORDS, "Pace.Ladder.Floors"),
+                ExtensionOwnerLifts.ladder(YIELD_LADDER_WORDS, "Recipe.Yield.Ladder.Floors"),
+                ExtensionOwnerLifts.ladder(WEAR_LADDER_WORDS, "Tool.Durability.Ladder.Floors"),
+                ExtensionOwnerLifts.ladder(SHARE_LADDER_WORDS, "Recipe.Fallback.CraftingShare.Ladder.Floors"));
+    }
+
+    /**
+     * Point the owner files at the mod's data folder, bind each for CommonLib's owner forms and open the section. Call
+     * once from setup, before the assets load (the load events read the files).
+     */
+    public static void register(@Nonnull Path dataFolder) {
+        RpgStationsOwnerFile.useFolder(dataFolder);
+        OwnerFileBindings.register(SETTINGS.binding());
+        OwnerFileBindings.register(EXTENSIONS.binding());
+        OwnerMenu.section(SECTION, RpgMsg.tr(SECTION_KEY), SECTION_ORDER);
+    }
+
+    /** The settings assets landed: fold them as the pack layer, read the owner file over them, refold the catalog. */
+    public static void mergeSettings(@Nonnull Map<String, RpgStationsSettingsAsset> layer) {
+        SETTINGS.mergePackLayer(layer);
+    }
+
+    /** The extension assets landed: fold them as the pack layer, read the owner file over them, refold the catalog. */
+    public static void mergeExtensions(@Nonnull Map<String, ExtensionAsset> layer) {
+        EXTENSIONS.mergePackLayer(layer);
+    }
+
+    private static void refoldSettings() {
+        SettingsCatalog.getInstance().fold(SETTINGS_ASSETS.all(), false);
+    }
+
+    private static void refoldExtensions() {
+        ExtensionCatalog.getInstance().fold(EXTENSION_ASSETS.all(), false);
+    }
+}
