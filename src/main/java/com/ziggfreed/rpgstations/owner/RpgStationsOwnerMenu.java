@@ -19,12 +19,13 @@ import com.ziggfreed.rpgstations.station.SettingsCatalog;
 /**
  * This mod's section of the owner menu ({@code /zigadmin}) and the owner files its forms write: the engine settings
  * ({@code settings.json}) and the station extensions ({@code extensions.json}), each in the mod's data folder
- * ({@link #FOLDER}, CommonLib's {@link OwnerAssetFile}), read leaf by leaf over the pack's entry. The forms themselves are data
- * ({@code Server/ZiggfreedCommon/OwnerForms/RpgStations/*.json}) and name the section by id; a pack may ship forms over
- * the same files.
+ * ({@link #FOLDER}, CommonLib's {@link OwnerAssetFile}), read leaf by leaf over the pack's entry. The forms themselves
+ * are data ({@code Server/ZiggfreedCommon/OwnerForms/RpgStations/*.json}) and name the section by id; a pack may ship
+ * forms over the same files.
  *
- * <p>The extension file's word lifts ({@link ExtensionOwnerLifts}) give a form the two lists of rows an owner file takes
- * whole: {@value #CONTRIBUTION_WORDS} (a station action's per-cycle contribution rows, named by their {@code Param})
+ * <p>The extension file's word lifts ({@link ExtensionOwnerLifts}) give a form the two lists of rows an owner file
+ * takes whole: {@value #CONTRIBUTION_WORDS} (a station action's per-cycle contribution rows, named by their
+ * {@code Param})
  * and one {@code ...LadderWords} path for each ladder of floors.
  */
 public final class RpgStationsOwnerMenu {
