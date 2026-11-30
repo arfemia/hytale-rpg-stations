@@ -88,6 +88,7 @@ class AssetDocumentationCoverageTest {
         walk("ExtensionAsset", ExtensionAsset.CODEC, undocumented, narrated, visited);
         walk("RpgStationsSettingsAsset", RpgStationsSettingsAsset.CODEC, undocumented, narrated, visited);
         walk("ProtectListAsset", ProtectListAsset.CODEC, undocumented, narrated, visited);
+        walk("ResourceAliasAsset", ResourceAliasAsset.CODEC, undocumented, narrated, visited);
     }
 
     private static void walk(String path, BuilderCodec<?> codec, List<String> undocumented,

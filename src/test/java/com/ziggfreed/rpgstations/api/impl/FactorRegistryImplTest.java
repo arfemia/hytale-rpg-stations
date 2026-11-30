@@ -57,7 +57,9 @@ public class FactorRegistryImplTest {
             HytaleFactors.ITEM_QUALITY,
             HytaleFactors.ITEM_LEVEL,
             HytaleFactors.ITEM_DURABILITY_PERCENT,
-            HytaleFactors.ITEM_STAT);
+            HytaleFactors.ITEM_STAT,
+            HytaleFactors.ITEM_MATCH,
+            HytaleFactors.HELD_ITEM);
 
     @Test
     void registerBuiltins_adoptsTheItemFamilyIntoTheStationVocabulary() {

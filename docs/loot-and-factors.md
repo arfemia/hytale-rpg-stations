@@ -268,7 +268,9 @@ lootable and its `ContributionScale` both roll against.
 The PIECE a session works is in the factors too, separately from whatever the worker holds: the
 placed piece a ritual is taking apart, the material a cycle is about to drain. Ziggfreed Common's
 item family reads it: `hytale:item_quality` (the quality the stack carries), `hytale:item_level`,
-`hytale:item_durability_percent` (an item that never wears reads 100), `hytale:item_stat` (`Param`
+`hytale:item_durability_percent` (an item that never wears reads 100), `hytale:item_match` (`Param` an item
+id, a name pattern or a set key such as `ItemTag:Type=Weapon` or `BlockFamily:Hard_Wood`: 1 when the piece
+answers it, else 0; and `hytale:held_item` asks the same of the tool in the worker's hand), `hytale:item_stat` (`Param`
 a stat id: what the item's own armor, weapon and utility bonuses add to it) and
 `ziggfreedcommon:item_stamp_points` (`Param` an optional stat id: the enhancement points stamped on
 it). Each answers nothing where the moment has no piece, so a condition on one stays shut; a worn

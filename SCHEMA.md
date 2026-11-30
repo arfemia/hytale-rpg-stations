@@ -30,6 +30,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 - [ExtensionAsset](#type-extensionasset)
 - [SettingsAsset](#type-settingsasset)
 - [ProtectListAsset](#type-protectlistasset)
+- [ResourceAliasAsset](#type-resourcealiasasset)
 
 <a id="type-stationasset"></a>
 ## StationAsset
@@ -2273,4 +2274,14 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Function` | `string` | `null` | Match the held item's live function: 'Weapon' \| 'Armor' \| 'Tool'. |
 | `Quality` | array of `string` | `null` | Match the quality the held or placed stack carries: native ItemQuality ids (Common, Rare, Developer, or a pack's own tier), any one of them, without regard to case. A stack reads the quality given to it (a stamp can give one), else its item's current quality; a counted pile entry reads its item's; a placed block reads none, so this route never matches a block. |
 | `Except` | array of *(cyclic reference to ActionInput)* | `null` | A material the routes above accept is REFUSED when a nested matcher here (the same ItemId \| ResourceTypeId \| Tags \| Function \| Quality routes, match = ANY) accepts it too. One matcher, or an array of them; an extension's overlay adds its entries beside these. Carves a hole in a broad match without listing every id; absent excludes nothing, and an entry authoring no route matches nothing, so it excludes nothing either. On a Custody.Input or a socket Match with no route of its own, the holes are carved out of what the station derives from its recipe and fallback routes. |
+
+<a id="type-resourcealiasasset"></a>
+## ResourceAliasAsset
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Tags` | map of array of `string` | `null` | Tags are a general way to describe an asset that can be interpreted by other systems in a way they see fit.<br><br>For example you could tag something with a **Material** tag with the values **Solid** and **Stone**, And another single tag **Ore**.<br><br>Tags will be expanded into a single list of tags automatically. Using the above example with **Material** and **Ore** the end result would be the following list of tags: **Ore**, **Material**, **Solid**, **Stone**, **Material=Solid** and **Material=Stone**. |
+| `Name` | `string` | `null` | Ignored - the alias id comes from the asset filename, not this key. Kept as a schema field for editor display only. |
+| `Match` | array of `string` | `null` | The items this file adds a family to: each entry is an exact item id, a name pattern with * (matched along the item's own id), or a set key (ItemTag:Type=Ore, BlockFamily:Hard_Wood). An empty list matches nothing. |
+| `CountsAs` | array of `string` | `null` | The native resource family ids (as an item's own ResourceTypes name them, such as Wood_Lightwood_Trunk) each matched item counts as at every station, beside the ones its asset names. Every station that holds its material in custody (the Sawmill's pile, a table's socket) takes the item wherever it takes that family and works it as that family. |
 

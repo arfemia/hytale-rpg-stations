@@ -9033,7 +9033,13 @@ public final class StationService {
         }
     }
 
-    /** Live {@code ItemResourceType} family ids for {@code itemId} ({@code []} when unresolvable). */
+    /**
+     * Live {@code ItemResourceType} family ids for {@code itemId} ({@code []} when unresolvable): the ones its own
+     * asset names, then the ones a resource alias file adds ({@link ResourceAliasCatalog}). The ONE funnel every
+     * custody acceptance, selection and drain reads an item's families through (the bag route's own resource check
+     * does not), so an aliased item is taken and consumed as a
+     * member of the family it counts as, once.
+     */
     @Nonnull
     static String[] liveResourceTypeIdsOf(@Nullable String itemId) {
         if (itemId == null || itemId.isBlank()) {
@@ -9044,12 +9050,17 @@ public final class StationService {
             return new String[0];
         }
         ItemResourceType[] types = item.getResourceTypes();
-        if (types == null || types.length == 0) {
+        int own = types == null ? 0 : types.length;
+        List<String> extra = ResourceAliasCatalog.getInstance().extraTypesOf(itemId);
+        if (own == 0 && extra.isEmpty()) {
             return new String[0];
         }
-        String[] out = new String[types.length];
-        for (int i = 0; i < types.length; i++) {
+        String[] out = new String[own + extra.size()];
+        for (int i = 0; i < own; i++) {
             out[i] = types[i] != null ? types[i].id : null;
+        }
+        for (int i = 0; i < extra.size(); i++) {
+            out[own + i] = extra.get(i);
         }
         return out;
     }

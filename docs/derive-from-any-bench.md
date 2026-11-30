@@ -132,6 +132,12 @@ weapon" is a wide door ([Custody & Placed Display](custody-and-placed-display.md
   trophy by id and the kit by the `Disenchanter` family tag, on the lesser table's `Input` and on
   each of the greater table's three socket `Match`es (an authored socket reads only its own
   `Match`). A pack's extension overlay ADDS its holes beside the jar's.
+- Resource aliases (`Server/RpgStations/ResourceAliases/`): a file names items (`Match`: an id, a name
+  pattern, or an `ItemTag:` or `BlockFamily:` key) and the native resource families they count as
+  (`CountsAs`, such as `Wood_Lightwood_Trunk`), at every custody station (one that holds its material in a pile or socket; a station draining straight from the bag by the game's own resource check does not see them). A station that takes a family
+  through a derived recipe then takes, matches and consumes the aliased item as a member of it,
+  and what it works into is whatever the family's own native recipes make, so a vanilla or modded
+  item joins a derived station with no copy of the item. Every file counts, whichever layer ships it.
 - The protect-list (`Server/RpgStations/ProtectLists/`): every file in it counts, whichever layer
   ships it, each optionally scoped to certain stations or actions, and no station in scope may take
   what it protects. The jar ships one, `Disenchanting_Tables.json`, scoped to the two tables, for

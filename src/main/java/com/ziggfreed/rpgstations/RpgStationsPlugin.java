@@ -37,6 +37,7 @@ import com.ziggfreed.rpgstations.asset.AssetEditorDataSets;
 import com.ziggfreed.rpgstations.asset.ExtensionAsset;
 import com.ziggfreed.rpgstations.asset.FlairAsset;
 import com.ziggfreed.rpgstations.asset.ProtectListAsset;
+import com.ziggfreed.rpgstations.asset.ResourceAliasAsset;
 import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
 import com.ziggfreed.rpgstations.asset.StationAsset;
 import com.ziggfreed.rpgstations.asset.StructurePatternAsset;
@@ -50,6 +51,7 @@ import com.ziggfreed.rpgstations.station.ActionCatalog;
 import com.ziggfreed.rpgstations.station.ExtensionCatalog;
 import com.ziggfreed.rpgstations.station.FlairCatalog;
 import com.ziggfreed.rpgstations.station.ProtectListCatalog;
+import com.ziggfreed.rpgstations.station.ResourceAliasCatalog;
 import com.ziggfreed.rpgstations.station.RenamedStats;
 import com.ziggfreed.rpgstations.station.SettingsCatalog;
 import com.ziggfreed.rpgstations.station.StationBlockPlaceSystem;
@@ -139,6 +141,7 @@ public class RpgStationsPlugin extends JavaPlugin {
         registerFlairUnlockDefault();
         registerSettingsAssetStore();
         registerProtectListAssetStore();
+        registerResourceAliasAssetStore();
         registerAssetEditorDataSets();
         registerStationInteraction();
         registerStationRetrieveInteraction();
@@ -613,6 +616,36 @@ public class RpgStationsPlugin extends JavaPlugin {
         }
         ProtectListCatalog.getInstance().fold(layer, false);
         Log.info("ProtectList asset layer: folded " + layer.size() + " protect-list file(s) into ProtectListCatalog: "
+                + layer.keySet());
+    }
+
+    /**
+     * Registers the {@link ResourceAliasAsset} Pattern-A store at {@code Server/RpgStations/ResourceAliases} and folds
+     * every loaded file into {@link ResourceAliasCatalog}: items that count as one more native resource family at
+     * every station. The files ADD UP; a later layer's file of the same name replaces the earlier one.
+     */
+    private void registerResourceAliasAssetStore() {
+        AssetStoreRegistrar.registerStore(
+                ResourceAliasAsset.class,
+                new DefaultAssetMap<String, ResourceAliasAsset>(),
+                "RpgStations/ResourceAliases",
+                ResourceAliasAsset::getId,
+                ResourceAliasAsset.CODEC,
+                null);
+        getEventRegistry().register(LoadedAssetsEvent.class, ResourceAliasAsset.class,
+                RpgStationsPlugin::onResourceAliasAssetsLoaded);
+    }
+
+    private static void onResourceAliasAssetsLoaded(
+            LoadedAssetsEvent<String, ResourceAliasAsset, DefaultAssetMap<String, ResourceAliasAsset>> event) {
+        DefaultAssetMap<String, ResourceAliasAsset> assetMap = event.getAssetMap();
+        Map<String, ResourceAliasAsset> layer = new LinkedHashMap<>();
+        for (Map.Entry<String, ResourceAliasAsset> entry : assetMap.getAssetMap().entrySet()) {
+            layer.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
+        }
+        ResourceAliasCatalog.getInstance().fold(layer, false);
+        StationCatalog.getInstance().invalidateResolvedConversions();
+        Log.info("ResourceAlias asset layer: folded " + layer.size() + " alias file(s) into ResourceAliasCatalog: "
                 + layer.keySet());
     }
 

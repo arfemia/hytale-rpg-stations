@@ -117,7 +117,8 @@ public final class FactorRegistryImpl implements FactorRegistry {
      *       stats participates in loot/gate/cap formulas with zero bridge code. Adopted wholesale
      *       from the shared standard library, which reads the acting entity's own stat map.</li>
      *   <li>{@code hytale:item_quality} / {@code hytale:item_level} /
-     *       {@code hytale:item_durability_percent} / {@code hytale:item_stat} - the ITEM family,
+     *       {@code hytale:item_durability_percent} / {@code hytale:item_stat} / {@code hytale:item_match} -
+     *       the ITEM family,
      *       adopted wholesale the same way: they read the PIECE a session is working (the placed
      *       stack the api {@link FactorContext#item()} publishes into the shared item leaf, captured
      *       per program pass), never whatever the worker holds, so a payout table sizes itself from
@@ -159,6 +160,10 @@ public final class FactorRegistryImpl implements FactorRegistry {
         core.registerPortable(HytaleFactors.ITEM_LEVEL, OWNER);
         core.registerPortable(HytaleFactors.ITEM_DURABILITY_PERCENT, OWNER);
         core.registerPortable(HytaleFactors.ITEM_STAT, OWNER);
+        // item_match asks the same piece "is it this id, this pattern, or in this set" (an item tag, a block
+        // family); held_item asks the same of the tool in the worker's hand, so a roll can pay for one named tool.
+        core.registerPortable(HytaleFactors.ITEM_MATCH, OWNER);
+        core.registerPortable(HytaleFactors.HELD_ITEM, OWNER);
     }
 
     /**

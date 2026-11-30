@@ -87,6 +87,8 @@ public class ShippedAssetDecodeTest {
                     RawJsonReader.fromJsonString(body), null, info(RpgStationsSettingsAsset.class, key))),
             Map.entry("ProtectLists", (body, key) -> ProtectListAsset.CODEC.decodeAndInheritJsonAsset(
                     RawJsonReader.fromJsonString(body), null, info(ProtectListAsset.class, key))),
+            Map.entry("ResourceAliases", (body, key) -> ResourceAliasAsset.CODEC.decodeAndInheritJsonAsset(
+                    RawJsonReader.fromJsonString(body), null, info(ResourceAliasAsset.class, key))),
             Map.entry("OwnerForms", (body, key) -> OwnerFormAsset.CODEC.decodeAndInheritJsonAsset(
                     RawJsonReader.fromJsonString(body), null, info(OwnerFormAsset.class, key))));
 

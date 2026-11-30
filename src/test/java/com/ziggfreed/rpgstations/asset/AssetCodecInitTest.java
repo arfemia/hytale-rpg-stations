@@ -124,6 +124,7 @@ public class AssetCodecInitTest {
     @Test
     void protectListAssetCodec_initializesWithoutThrowing() {
         assertDoesNotThrow(() -> assertNotNull(ProtectListAsset.CODEC));
+        assertDoesNotThrow(() -> assertNotNull(ResourceAliasAsset.CODEC));
     }
 
     /**
