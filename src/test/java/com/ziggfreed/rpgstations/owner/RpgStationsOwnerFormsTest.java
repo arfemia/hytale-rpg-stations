@@ -40,7 +40,8 @@ class RpgStationsOwnerFormsTest {
     private static final Path LANG = RESOURCES.resolve(Path.of("Languages", "en-US", "rpgstations.lang"));
 
     private static final Set<String> BOUND = Set.of(
-            RpgStationsOwnerFile.bindingId("settings.json"), RpgStationsOwnerFile.bindingId("extensions.json"));
+            RpgStationsOwnerMenu.FOLDER.bindingId("settings.json"),
+            RpgStationsOwnerMenu.FOLDER.bindingId("extensions.json"));
 
     @Test
     void everyFormHasItsOwnPlaceInTheSectionAndNamesABoundFileAndRealWords() throws IOException {

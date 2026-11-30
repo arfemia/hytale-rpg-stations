@@ -6,6 +6,7 @@ import java.util.Map;
 
 import javax.annotation.Nonnull;
 
+import com.ziggfreed.common.owner.OwnerAssetFile;
 import com.ziggfreed.common.owner.OwnerFileBindings;
 import com.ziggfreed.common.owner.OwnerLift;
 import com.ziggfreed.common.ui.owner.OwnerMenu;
@@ -18,7 +19,7 @@ import com.ziggfreed.rpgstations.station.SettingsCatalog;
 /**
  * This mod's section of the owner menu ({@code /zigadmin}) and the owner files its forms write: the engine settings
  * ({@code settings.json}) and the station extensions ({@code extensions.json}), each in the mod's data folder
- * ({@link RpgStationsOwnerFile}). The forms themselves are data
+ * ({@link #FOLDER}, CommonLib's {@link OwnerAssetFile}), read leaf by leaf over the pack's entry. The forms themselves are data
  * ({@code Server/ZiggfreedCommon/OwnerForms/RpgStations/*.json}) and name the section by id; a pack may ship forms over
  * the same files.
  *
@@ -37,11 +38,17 @@ public final class RpgStationsOwnerMenu {
     /** The lang key of the section's heading. */
     public static final String SECTION_KEY = "ui.owner.section";
 
+    /**
+     * Where this mod's owner files live: its data folder once setup hands it over, else {@code mods/RpgStations};
+     * their binding ids start {@code RpgStations/}.
+     */
+    public static final OwnerAssetFile.Folder FOLDER = new OwnerAssetFile.Folder("RpgStations", "rpgstations");
+
     /** The owner file an owner form names for the engine settings. */
-    public static final String SETTINGS_BINDING = RpgStationsOwnerFile.bindingId("settings.json");
+    public static final String SETTINGS_BINDING = FOLDER.bindingId("settings.json");
 
     /** The owner file an owner form (this mod's or a pack's) names for the station extensions. */
-    public static final String EXTENSIONS_BINDING = RpgStationsOwnerFile.bindingId("extensions.json");
+    public static final String EXTENSIONS_BINDING = FOLDER.bindingId("extensions.json");
 
     /** The form path of an extension's per-cycle contribution rows, one {@code Param=Amount} word per row. */
     public static final String CONTRIBUTION_WORDS = "ContributionWords";
@@ -61,14 +68,14 @@ public final class RpgStationsOwnerMenu {
     /** The form path of an extension's crafting share ladder. */
     public static final String SHARE_LADDER_WORDS = "ShareLadderWords";
 
-    private static final RpgStationsAssetStore<RpgStationsSettingsAsset> SETTINGS_ASSETS = new RpgStationsAssetStore<>();
-    private static final RpgStationsAssetStore<ExtensionAsset> EXTENSION_ASSETS = new RpgStationsAssetStore<>();
+    private static final OwnerAssetFile.Fold<RpgStationsSettingsAsset> SETTINGS_ASSETS = new OwnerAssetFile.Fold<>();
+    private static final OwnerAssetFile.Fold<ExtensionAsset> EXTENSION_ASSETS = new OwnerAssetFile.Fold<>();
 
-    private static final RpgStationsOwnerFile<RpgStationsSettingsAsset> SETTINGS = new RpgStationsOwnerFile<>(
+    private static final OwnerAssetFile<RpgStationsSettingsAsset> SETTINGS = new OwnerAssetFile<>(FOLDER,
             "settings.json", "settings", RpgStationsSettingsAsset.class, RpgStationsSettingsAsset.CODEC,
             SETTINGS_ASSETS, RpgStationsOwnerMenu::refoldSettings);
 
-    private static final RpgStationsOwnerFile<ExtensionAsset> EXTENSIONS = new RpgStationsOwnerFile<>(
+    private static final OwnerAssetFile<ExtensionAsset> EXTENSIONS = new OwnerAssetFile<>(FOLDER,
             "extensions.json", "extension", ExtensionAsset.class, ExtensionAsset.CODEC, EXTENSION_ASSETS,
             RpgStationsOwnerMenu::refoldExtensions, extensionLifts());
 
@@ -91,7 +98,7 @@ public final class RpgStationsOwnerMenu {
      * once from setup, before the assets load (the load events read the files).
      */
     public static void register(@Nonnull Path dataFolder) {
-        RpgStationsOwnerFile.useFolder(dataFolder);
+        FOLDER.use(dataFolder);
         OwnerFileBindings.register(SETTINGS.binding());
         OwnerFileBindings.register(EXTENSIONS.binding());
         OwnerMenu.section(SECTION, RpgMsg.tr(SECTION_KEY), SECTION_ORDER);
