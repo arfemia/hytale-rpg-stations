@@ -204,15 +204,13 @@ public final class StationLootEngine {
         }
 
         public boolean anyGranted() {
-            return !dropListItems.isEmpty() || !cues.isEmpty() || !effectGrants.isEmpty()
+            return !dropListItems.isEmpty() || !foundItems.isEmpty() || !cues.isEmpty() || !effectGrants.isEmpty()
                     || !contributions.isEmpty() || commandsRun > 0 || outputItems > 0.0 || inputRefund > 0.0;
         }
 
         @Override
         public void inputRefund(double share) {
             inputRefund = Math.min(1.0, inputRefund + share);
-            return !dropListItems.isEmpty() || !foundItems.isEmpty() || !cues.isEmpty() || !effectGrants.isEmpty()
-                    || !contributions.isEmpty() || commandsRun > 0 || outputItems > 0.0;
         }
 
         @Override

@@ -280,9 +280,6 @@ public final class ExtensionCatalog {
     }
 
     /**
-     * An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid
-     * PER LEAF and its {@code Work.Carry} over the base's.
-     */
      * An action's station-page sections: every matching extension's {@code Page.Sections} in apply order, a section
      * whose id (any case) an earlier one took skipped. Empty when no extension adds a page.
      */
@@ -309,7 +306,11 @@ public final class ExtensionCatalog {
         return out;
     }
 
-    /** An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid PER LEAF. */
+    /**
+     * An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid
+     * PER LEAF and its other groups ({@code Carry}, {@code Overflow}, {@code LoadAll}, {@code Heap}, {@code Intake})
+     * each over the base's whole ({@link #overlayWork}).
+     */
     @Nullable
     public StationAsset.Work applyToActionWork(@Nullable String stationId, @Nonnull String actionId,
             @Nullable StationAsset.Work base) {

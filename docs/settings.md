@@ -39,11 +39,9 @@ overrides it the same way any other Pattern-A asset is overridden - a pack layer
 | `Moments` | one entry: `Refused` | The engine-wide default cue layer, keyed by moment id exactly like an action's own `Moments` map (see [Flairs](flairs.md) for the vocabulary). An entry here sits UNDER every action's entry for the same id, per leaf: the action's authored leaves win, the leaves it omits fall through to this one, so a moment no action dressed still plays. The jar ships exactly one entry, `Refused`, playing `SFX_Generic_Crafting_Failed` - the same sound the vanilla benches play when they cannot proceed. |
 | `Refusals.RepeatWindowMs` | `1500` | How long, in milliseconds, the same player pressing the same station again for the SAME reason is answered by the refusal cue's sound alone: no second notice stacks on the first, no second particle burst or camera shake, and no event for a listening mod. `0` answers every press in full. See [Refusals](#refusals) below. |
 | `Notices.Enabled` | `true` | Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile left working ran dry, a queue moved on with pieces waiting. The telling is the shared library's `WorkNotice` moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. `false` switches every notice off. |
-
-The top-level knobs (`Enabled`, `SummaryHud`, `Limits`, `Moments`, `Refusals`, `Notices`) are independent
 | `Page.LogKeep` | `25` | How many finds the log of a [station page](extending-other-packs.md#the-station-page) remembers for each worker and each log section. The oldest drops out as a new find is written, and a section can list fewer, never more. The most is `200`. |
 
-The top-level knobs (`Enabled`, `SummaryHud`, `Limits`, `Moments`, `Refusals`, `Page`) are independent
+The top-level knobs (`Enabled`, `SummaryHud`, `Limits`, `Moments`, `Refusals`, `Notices`, `Page`) are independent
 and composable - disabling the summary HUD does not disable the engine, and vice versa. Every leaf
 is nullable within the one file, but the server reads ONE settings file: the jar's default and
 each pack's `Settings.json` go through the asset store's own merge, and the one file that survives

@@ -139,7 +139,7 @@ gearset.rpg_disenchanters_kit.badge_held = Disenchanter's Kit: Full, Grimoire in
 # --- owner screens (/zigadmin): generated block, the RPG Stations section ---
 ui.owner.section = RPG Stations
 form.settings.title = Station settings
-form.settings.desc = The engine switch, the ceilings on live stations, the session summary panel, how repeated refusals are answered and how many finds a station page remembers.
+form.settings.desc = The engine switch, the ceilings on live stations, the session summary panel, how repeated refusals are answered, whether stations tell players about their work and how many finds a station page remembers.
 form.settings.heading.engine = Engine
 form.settings.enabled = Stations on
 form.settings.enabled.hint = Whether work stations run at all on this server. Off turns every station into a plain block.
@@ -174,6 +174,9 @@ form.settings.summary_hud_color.hint = A hex colour that tints the panel frame, 
 form.settings.heading.refusals = Turned-away presses
 form.settings.refusals_repeat_window_ms = Milliseconds a repeat counts as mashing
 form.settings.refusals_repeat_window_ms.hint = A press turned away again for the same reason at the same station within this time is answered by its sound alone. 0 answers every press in full. Empty means 1500.
+form.settings.heading.notices = Work notices
+form.settings.notices_enabled = Stations tell players about their work
+form.settings.notices_enabled.hint = When on, a station tells the player whose work it is when a round finishes, the work ends, a pile left working runs dry or a queue moves on, for another mod to answer with a chime or a mark. Off, nothing answers.
 form.settings.heading.page = Station page
 form.settings.page_log_keep = Finds each worker's log remembers
 form.settings.page_log_keep.hint = How many finds the log on a station page remembers for each worker. The oldest drops out as a new find is written. Empty means 25. The most is 200.
@@ -258,11 +261,24 @@ form.page.desc = How many of a worker's last finds the page at a station lists, 
 form.page.heading.show = Finds listed
 form.page.note.show = A page section that keeps a finds log lists the last few finds a worker made: a base number plus an amount for each point of the factor that opens it.
 form.page.page_show_words = Finds listed
-form.page.page_show_words.hint = One word for each number, a section name, a dot, Base or Weight, an equals sign and the number, separated by commas (Finds.Base=-5, Finds.Weight=15). Base is the count with no talent, Weight is what each point of that factor adds. A section cannot be added here, and the page never lists more than the server keeps.
+form.page.page_show_words.hint = One word for each number, a section name, a dot, Base or Weight, an equals sign and the number, separated by commas (Finds.Base=-5, Finds.Weight=15). Base is the count with none of that factor, Weight is what each point of it adds. A section cannot be added here, and the page never lists more than the server keeps.
+form.helps.title = Extension worker helps
+form.helps.desc = The helps a pack's extension gives a worker at its stations: a session that carries on, a chest that catches the overflow, loading from the bag, heaping pieces and a pile that takes a broken block's drops.
+form.helps.heading.words = Helps
+form.helps.note.words = Each help reads as words split by commas: Base, an equals sign and the number every worker gets, then one word for each factor the pack counts, its name, an equals sign and what each point of it adds. A help the pack does not give here stays empty, and a factor cannot be added.
+form.helps.carry_within_words = Carry the session (seconds)
+form.helps.carry_within_words.hint = How many seconds after a session ends a new one at the same station carries on its cycle count, such as Base=-60, Your_Param=120. 0 or less means none.
+form.helps.overflow_within_words = Overflow chests (blocks)
+form.helps.overflow_within_words.hint = How many blocks from the station a chest may stand to take what the worker's bag cannot. 0 or less means the overflow drops at the station.
+form.helps.load_all_quality_max_words = Load from the bag (quality)
+form.helps.load_all_quality_max_words.hint = The highest quality value (Common 1, Uncommon 2, Rare 3) a crouched press loads from the worker's bag after the piece in hand. 0 or less means the press loads only the piece in hand.
+form.helps.heap_max_words = Pieces one socket heaps
+form.helps.heap_max_words.hint = How many pieces of one item a single-item socket holds at once for the worker, the first included. 1 or less means one piece.
+form.helps.heap_quality_max_words = Heaped pieces (quality)
+form.helps.heap_quality_max_words.hint = The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap.
+form.helps.intake_within_words = Pile takes broken blocks' drops (blocks)
+form.helps.intake_within_words.hint = How many blocks from the worker a pile they loaded may stand to take the drops of a block they break, at most 64. 0 or less means none.
 # --- end owner screens ---
-form.settings.heading.notices = Work notices
-form.settings.notices_enabled = Stations tell players about their work
-form.settings.notices_enabled.hint = When on, a station tells the player whose work it is when a round finishes, the work ends, a pile left working runs dry or a queue moves on, for another mod to answer with a chime or a mark. Off, nothing answers.
 # --- field salvage page ---
 fieldsalvage.title = Field Salvage
 fieldsalvage.line = Break a piece of gear down where you stand, into what the Salvage bench would give for it.

@@ -17,9 +17,11 @@ import com.ziggfreed.common.owner.OwnerLift;
 import com.ziggfreed.common.owner.OwnerLifts;
 
 /**
- * The two shapes of an extension's numbers an owner form cannot address as the file spells them, each a list of rows
- * that an owner file replaces whole, read by a form as ONE list of words and written back as the rows the file takes
- * ({@link OwnerLifts#words}). One word list is one leaf of the form, so a save never writes two halves of one list:
+ * The shapes of an extension's numbers an owner form cannot address as the file spells them, each a list of rows or a
+ * formula's terms that an owner file replaces whole, read by a form as ONE list of words and written back as the leaf
+ * the file takes ({@link OwnerLifts#words}): the two below, a station page's finds-log counts ({@link #pageShow}) and a
+ * per-worker formula's base and weights ({@link #formula}). One word list is one leaf of the form, so a save never
+ * writes two halves of one list:
  *
  * <ul>
  *   <li>{@link #contributions}: a station action's per-cycle contribution rows ({@code PerCycleContributions}), one
@@ -228,6 +230,110 @@ public final class ExtensionOwnerLifts {
                     out.put(leaf, sameAsBelow(rows, entry, leaf) ? null : OwnerLifts.javaValue(rows));
                     return out;
                 });
+    }
+
+    /**
+     * One per-worker formula of an extension (a {@code Work} group's {@code Within}, {@code Max} or {@code QualityMax}),
+     * as one list of words: {@code Base=<n>} and one {@code <name>=<weight>} for each weighted term, a term named by its
+     * {@code Param} (else its {@code Factor}). A term the pack does not have cannot be added, since which factor counts
+     * is the pack's to name, and a formula an extension does not author cannot be started here. The write puts the
+     * whole formula back with the changed numbers only when it reads otherwise than the layer under the owner's word.
+     *
+     * @param formPath the path the form names ({@code CarryWithinWords})
+     * @param leaf     the dotted path of the formula inside an entry ({@code Work.Carry.Within})
+     */
+    @Nonnull
+    public static OwnerLift formula(@Nonnull String formPath, @Nonnull String leaf) {
+        return OwnerLifts.words(formPath,
+                entry -> {
+                    JsonObject formula = objectAt(entry, leaf);
+                    if (formula == null) {
+                        return null;
+                    }
+                    List<String> out = new ArrayList<>();
+                    String base = OwnerLifts.text(formula.get("Base"));
+                    out.add("Base=" + (base == null ? "0" : base));
+                    JsonArray terms = arrayAt(formula, "Factors");
+                    if (terms != null) {
+                        for (JsonElement term : terms) {
+                            String name = term.isJsonObject() ? termName(term.getAsJsonObject()) : null;
+                            if (name != null) {
+                                String weight = OwnerLifts.text(term.getAsJsonObject().get("Weight"));
+                                out.add(name + "=" + (weight == null ? "1" : weight));
+                            }
+                        }
+                    }
+                    return out;
+                },
+                (words, entry) -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    if (words == null || words.isEmpty()) {
+                        out.put(leaf, null);
+                        return out;
+                    }
+                    JsonObject own = objectAt(entry.owner(), leaf);
+                    JsonObject start = own != null ? own : objectAt(entry.below(), leaf);
+                    if (start == null) {
+                        throw new IllegalArgumentException("has no " + leaf + " to change: the pack's extension starts it");
+                    }
+                    JsonObject formula = start.deepCopy();
+                    for (String word : words) {
+                        int eq = word.lastIndexOf('=');
+                        String name = eq <= 0 ? "" : word.substring(0, eq).trim();
+                        String raw = eq < 0 ? "" : word.substring(eq + 1).trim();
+                        if (name.isEmpty() || raw.isEmpty()) {
+                            throw new IllegalArgumentException("'" + word + "' is not Base or a factor's name, an equals sign and a number");
+                        }
+                        double value = number(raw, word);
+                        if ("Base".equalsIgnoreCase(name)) {
+                            formula.add("Base", new JsonPrimitive(value));
+                            continue;
+                        }
+                        JsonObject term = termNamed(arrayAt(formula, "Factors"), name);
+                        if (term == null) {
+                            throw new IllegalArgumentException("has no factor named '" + name
+                                    + "': a factor can be changed here, not added");
+                        }
+                        term.add("Weight", new JsonPrimitive(value));
+                    }
+                    JsonObject below = objectAt(entry.below(), leaf);
+                    out.put(leaf, below != null && below.equals(formula) ? null : OwnerLifts.javaValue(formula));
+                    return out;
+                });
+    }
+
+    /** A formula term's name: its {@code Param}, else its {@code Factor}. */
+    @Nullable
+    private static String termName(@Nonnull JsonObject term) {
+        String param = OwnerLifts.text(term.get("Param"));
+        if (param != null && !param.isBlank()) {
+            return param.trim();
+        }
+        String factor = OwnerLifts.text(term.get("Factor"));
+        return factor == null || factor.isBlank() ? null : factor.trim();
+    }
+
+    /** The term {@code name} names (any case), the live object inside {@code terms}, or null. */
+    @Nullable
+    private static JsonObject termNamed(@Nullable JsonArray terms, @Nonnull String name) {
+        if (terms == null) {
+            return null;
+        }
+        for (JsonElement term : terms) {
+            if (term.isJsonObject()) {
+                String own = termName(term.getAsJsonObject());
+                if (own != null && own.toLowerCase(Locale.ROOT).equals(name.toLowerCase(Locale.ROOT))) {
+                    return term.getAsJsonObject();
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static JsonObject objectAt(@Nullable JsonObject root, @Nonnull String path) {
+        JsonElement found = OwnerLifts.elementAt(root, path);
+        return found != null && found.isJsonObject() ? found.getAsJsonObject() : null;
     }
 
     /** The {@code Log.Show} object of a page section, or null when it keeps no counted log. */

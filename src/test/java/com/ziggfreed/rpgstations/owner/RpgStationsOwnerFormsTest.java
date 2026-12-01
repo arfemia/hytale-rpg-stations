@@ -140,6 +140,36 @@ class RpgStationsOwnerFormsTest {
     }
 
     @Test
+    void aFormulaWordChangesItsBaseOrAWeightAndKeepsTheRest() {
+        OwnerLift lift = ExtensionOwnerLifts.formula("CarryWithinWords", "Work.Carry.Within");
+        OwnerLift.Entry entry = entry("""
+                { "Work": { "Carry": { "Within": { "Base": -60,
+                    "Factors": [ { "Factor": "yourmod:technique", "Param": "Warm", "Weight": 120 } ], "Clamp": { "Min": 0 } } } } }
+                """);
+
+        JsonObject lifted = new JsonObject();
+        lifted.add("Work", entry.below().get("Work"));
+        lift.lift(lifted);
+        assertEquals("[\"Base=-60\",\"Warm=120\"]", lifted.get("CarryWithinWords").toString());
+
+        Map<String, Object> out = lift.lower("CarryWithinWords", List.of("Base=-30", "warm=90"), entry);
+        Map<?, ?> within = (Map<?, ?>) out.get("Work.Carry.Within");
+        assertEquals(-30.0, ((Number) within.get("Base")).doubleValue());
+        Map<?, ?> term = (Map<?, ?>) ((List<?>) within.get("Factors")).get(0);
+        assertEquals(90.0, ((Number) term.get("Weight")).doubleValue(), "a factor is named by its Param, any case");
+        assertEquals("yourmod:technique", term.get("Factor"), "the factor stays the pack's");
+        assertTrue(within.containsKey("Clamp"), "the formula keeps its other leaves");
+
+        assertNull(lift.lower("CarryWithinWords", List.of("Base=-60", "Warm=120"), entry).get("Work.Carry.Within"),
+                "words equal to the packs' write nothing");
+        assertThrows(IllegalArgumentException.class,
+                () -> lift.lower("CarryWithinWords", List.of("Other=5"), entry), "a factor cannot be added");
+        assertThrows(IllegalArgumentException.class,
+                () -> ExtensionOwnerLifts.formula("HeapMaxWords", "Work.Heap.Max")
+                        .lower("HeapMaxWords", List.of("Base=2"), entry), "a formula the extension lacks is not started");
+    }
+
+    @Test
     void aLadderWordKeepsEachFloorsConditionsByPlace() {
         OwnerLift lift = ExtensionOwnerLifts.ladder("ContributionLadderWords", "ContributionScale.Floors");
         OwnerLift.Entry entry = entry("""

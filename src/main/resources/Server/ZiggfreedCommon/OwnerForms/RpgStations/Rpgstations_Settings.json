@@ -1,5 +1,5 @@
 {
-  "$Comment": "RPG Stations' settings on the owner menu (/zigadmin): the engine switch, the ceilings on what may be live at once, the session summary panel, the refusal window and the finds a station page keeps. Every setting shows the value in force and the value the packs give it, and is saved straight into settings.json in the mod's data folder under the settings entry. A box left empty uses the packs' value, and for a ceiling that means no limit. The engine-wide default cues (Moments) are sound and particle authoring and stay in the settings asset. Every word is a key of rpgstations.lang.",
+  "$Comment": "RPG Stations' settings on the owner menu (/zigadmin): the engine switch, the ceilings on what may be live at once, the session summary panel, the refusal window, whether stations tell their workers about their work and the finds a station page keeps. Every setting shows the value in force and the value the packs give it, and is saved straight into settings.json in the mod's data folder under the settings entry. A box left empty uses the packs' value, and for a ceiling that means no limit. The engine-wide default cues (Moments) are sound and particle authoring and stay in the settings asset. Every word is a key of rpgstations.lang.",
   "Title": "rpgstations.form.settings.title",
   "Description": "rpgstations.form.settings.desc",
   "Icon": "Weapon_Sword_Iron",
@@ -131,6 +131,17 @@
           "Hint": "rpgstations.form.settings.refusals_repeat_window_ms.hint",
           "Min": 0,
           "Max": 60000
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.settings.heading.notices",
+      "Fields": [
+        {
+          "Path": "Notices.Enabled",
+          "Kind": "Switch",
+          "Label": "rpgstations.form.settings.notices_enabled",
+          "Hint": "rpgstations.form.settings.notices_enabled.hint"
         }
       ]
     },

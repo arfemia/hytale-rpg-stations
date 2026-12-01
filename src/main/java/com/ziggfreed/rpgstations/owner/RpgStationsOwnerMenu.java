@@ -1,8 +1,10 @@
 package com.ziggfreed.rpgstations.owner;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import javax.annotation.Nonnull;
 
@@ -23,10 +25,10 @@ import com.ziggfreed.rpgstations.station.SettingsCatalog;
  * are data ({@code Server/ZiggfreedCommon/OwnerForms/RpgStations/*.json}) and name the section by id; a pack may ship
  * forms over the same files.
  *
- * <p>The extension file's word lifts ({@link ExtensionOwnerLifts}) give a form the two lists of rows an owner file
- * takes whole: {@value #CONTRIBUTION_WORDS} (a station action's per-cycle contribution rows, named by their
- * {@code Param})
- * and one {@code ...LadderWords} path for each ladder of floors.
+ * <p>The extension file's word lifts ({@link ExtensionOwnerLifts}) give a form the lists an owner file takes whole:
+ * {@value #CONTRIBUTION_WORDS} (a station action's per-cycle contribution rows, named by their {@code Param}), one
+ * {@code ...LadderWords} path for each ladder of floors, {@value #PAGE_SHOW_WORDS} (a station page's finds-log counts)
+ * and one path for each per-worker {@code Work} formula ({@link #WORK_FORMULA_WORDS}).
  */
 public final class RpgStationsOwnerMenu {
 
@@ -72,6 +74,18 @@ public final class RpgStationsOwnerMenu {
     /** The form path of a station page's finds-log counts, one {@code <Id>.Base} or {@code <Id>.Weight} word per leaf. */
     public static final String PAGE_SHOW_WORDS = "PageShowWords";
 
+    /**
+     * The form paths of an extension's per-worker {@code Work} formulas, one {@code Base=<n>} word and one
+     * {@code <factor>=<weight>} word per term ({@link ExtensionOwnerLifts#formula}), each to the leaf beside it.
+     */
+    public static final Map<String, String> WORK_FORMULA_WORDS = Map.of(
+            "CarryWithinWords", "Work.Carry.Within",
+            "OverflowWithinWords", "Work.Overflow.Within",
+            "LoadAllQualityMaxWords", "Work.LoadAll.QualityMax",
+            "HeapMaxWords", "Work.Heap.Max",
+            "HeapQualityMaxWords", "Work.Heap.QualityMax",
+            "IntakeWithinWords", "Work.Intake.Within");
+
     private static final OwnerAssetFile.Fold<RpgStationsSettingsAsset> SETTINGS_ASSETS = new OwnerAssetFile.Fold<>();
     private static final OwnerAssetFile.Fold<ExtensionAsset> EXTENSION_ASSETS = new OwnerAssetFile.Fold<>();
 
@@ -88,14 +102,16 @@ public final class RpgStationsOwnerMenu {
 
     @Nonnull
     private static List<OwnerLift> extensionLifts() {
-        return List.of(
+        List<OwnerLift> lifts = new ArrayList<>(List.of(
                 ExtensionOwnerLifts.contributions(CONTRIBUTION_WORDS, "PerCycleContributions"),
                 ExtensionOwnerLifts.ladder(CONTRIBUTION_LADDER_WORDS, "ContributionScale.Floors"),
                 ExtensionOwnerLifts.ladder(PACE_LADDER_WORDS, "Pace.Ladder.Floors"),
                 ExtensionOwnerLifts.ladder(YIELD_LADDER_WORDS, "Recipe.Yield.Ladder.Floors"),
                 ExtensionOwnerLifts.ladder(WEAR_LADDER_WORDS, "Tool.Durability.Ladder.Floors"),
                 ExtensionOwnerLifts.ladder(SHARE_LADDER_WORDS, "Recipe.Fallback.CraftingShare.Ladder.Floors"),
-                ExtensionOwnerLifts.pageShow(PAGE_SHOW_WORDS));
+                ExtensionOwnerLifts.pageShow(PAGE_SHOW_WORDS)));
+        new TreeMap<>(WORK_FORMULA_WORDS).forEach((formPath, leaf) -> lifts.add(ExtensionOwnerLifts.formula(formPath, leaf)));
+        return List.copyOf(lifts);
     }
 
     /**

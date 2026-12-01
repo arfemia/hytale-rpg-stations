@@ -2232,6 +2232,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
+
 <a id="field-extensionasset-page-sections-item"></a>
 #### ExtensionAsset.Page.Sections[]
 
@@ -2427,6 +2428,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `Enabled` | `boolean` | `null` | False: no station tells anyone when their work reaches a point, so nothing that answers a WorkNotice (a chime, a mark) ever goes off. True unless written. |
+
 <a id="field-settingsasset-page"></a>
 ### SettingsAsset.Page
 
