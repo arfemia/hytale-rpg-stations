@@ -1,0 +1,79 @@
+$C = "../Common.ui";
+$F = "../Common/ZigFrames.ui";
+$ZX = "../Common/ZigText.ui";
+$ZS = "../Common/ZigStyles.ui";
+$ZM = "../Common/ZigForm.ui";
+
+// The field salvage page (com.ziggfreed.rpgstations.salvage.FieldSalvagePage), on the band with the frame's hero
+// filled: one dropdown of the gear that can be broken down (#RpgFieldSalvagePiece), the line saying what the picked
+// piece gives (#RpgFieldSalvageGives), and #RpgFieldSalvageGo, which breaks it down. #RpgFieldSalvageStatus is the
+// line a refusal or a result answers on. The settings form's look by name (Common/ZigForm.ui). Every fixed word is an
+// inline key of rpgstations.lang; every other word is pushed from Java on .TextSpans.
+
+$C.@PageOverlay {}
+
+$F.@ZigDecoratedFrame {
+  @CloseButton = true;
+  Anchor: (Width: 760, Height: 420);
+
+  #Content {
+    Label #RpgFieldSalvageStatus {
+      Visible: false;
+      Text: "";
+      Anchor: (Bottom: 8);
+      Style: (...$ZX.@ZigBodyStyle, HorizontalAlignment: Center, Wrap: true);
+    }
+
+    Group #RpgFieldSalvageForm {
+      FlexWeight: 1;
+      LayoutMode: Top;
+
+      Label {
+        Text: %rpgstations.fieldsalvage.heading;
+        Anchor: (Height: 24, Top: 6, Bottom: 4);
+        Style: $ZM.@ZigFormHeaderStyle;
+      }
+
+      $ZM.@ZigFormRow #RpgFieldSalvageRow {
+        @Anchor = (Bottom: 6);
+
+        Label {
+          FlexWeight: 1;
+          Text: %rpgstations.fieldsalvage.piece;
+          Style: $ZM.@ZigFormLabelStyle;
+        }
+
+        $C.@DropdownBox #RpgFieldSalvagePiece {
+          Anchor: (Width: 360, Height: 30);
+          Style: $ZM.@ZigFormDropdownStyle;
+        }
+      }
+
+      Label #RpgFieldSalvageGives {
+        Text: "";
+        Anchor: (Top: 6, Bottom: 10);
+        Style: (...$ZM.@ZigFormNoteStyle, Wrap: true);
+      }
+    }
+
+    Group #RpgFieldSalvageFooter {
+      LayoutMode: Left;
+      Anchor: (Height: 40, Top: 12);
+
+      Group {
+        FlexWeight: 1;
+      }
+
+      Button #RpgFieldSalvageGo {
+        Anchor: (Width: 220, Height: 40);
+        Style: $ZS.@ZigButtonPrimaryStyle;
+
+        Label #Label {
+          FlexWeight: 1;
+          Text: %rpgstations.fieldsalvage.go;
+          Style: $ZX.@ZigButtonLabelStyle;
+        }
+      }
+    }
+  }
+}

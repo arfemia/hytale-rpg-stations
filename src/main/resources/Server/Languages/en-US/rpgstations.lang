@@ -254,3 +254,15 @@ form.ladders.share_ladder_words.hint = Each floor is a threshold, an equals sign
 form.settings.heading.notices = Work notices
 form.settings.notices_enabled = Stations tell players about their work
 form.settings.notices_enabled.hint = When on, a station tells the player whose work it is when a round finishes, the work ends, a pile left working runs dry or a queue moves on, for another mod to answer with a chime or a mark. Off, nothing answers.
+# --- field salvage page ---
+fieldsalvage.title = Field Salvage
+fieldsalvage.line = Break a piece of gear down where you stand, into what the Salvage bench would give for it.
+fieldsalvage.heading = Gear
+fieldsalvage.piece = Piece
+fieldsalvage.go = Break it down
+fieldsalvage.gives = It gives: {0}
+fieldsalvage.gives.one = {0} {1}
+fieldsalvage.empty = You have no gear to break down.
+fieldsalvage.done = You broke down {0}.
+fieldsalvage.nothing = That piece gives nothing back.
+fieldsalvage.gone = That piece is no longer there. Pick another.

@@ -14,3 +14,4 @@
 # itemTooltip.stats.<StatId> key (the same per-key-additive rule). No em-dashes.
 
 itemTooltip.stats.DisenchantingProficiency = Disenchanting Proficiency: {value}
+itemTooltip.stats.FieldSalvageReach = Field Salvage Reach: {value} blocks

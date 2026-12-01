@@ -29,6 +29,8 @@ import com.ziggfreed.common.cast.WorldEvictors;
 import com.ziggfreed.common.loot.reward.RewardKinds;
 import com.ziggfreed.common.stats.condition.StationWork;
 import com.ziggfreed.common.world.gather.DropReceivers;
+import com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenCustomUIInteraction;
+import com.ziggfreed.rpgstations.salvage.FieldSalvagePage;
 import com.ziggfreed.rpgstations.api.RpgStationsApi;
 import com.ziggfreed.rpgstations.api.impl.FactorRegistryImpl;
 import com.ziggfreed.rpgstations.api.impl.FlairUnlockRegistryImpl;
@@ -146,6 +148,7 @@ public class RpgStationsPlugin extends JavaPlugin {
         registerAssetEditorDataSets();
         registerStationInteraction();
         registerStationRetrieveInteraction();
+        registerFieldSalvagePage();
         registerStationSystems();
         registerStationWork();
         RenamedStats.register();
@@ -671,6 +674,16 @@ public class RpgStationsPlugin extends JavaPlugin {
      * points at that ONE shared asset ({@code station.StationCustodyDisplay#addRetrieveInteraction}),
      * so this registration (unlike {@link #registerStationInteraction}) needs no per-station Java.
      */
+    /** The field salvage page, under its own page id, for any kit item whose OpenCustomUI names it. */
+    private void registerFieldSalvagePage() {
+        try {
+            getCodecRegistry(OpenCustomUIInteraction.PAGE_CODEC).register(FieldSalvagePage.PAGE_ID,
+                    FieldSalvagePage.Supplier.class, FieldSalvagePage.Supplier.CODEC);
+        } catch (Exception e) {
+            throw new IllegalStateException("could not register the field salvage page", e);
+        }
+    }
+
     private void registerStationRetrieveInteraction() {
         try {
             getCodecRegistry(Interaction.CODEC).register(

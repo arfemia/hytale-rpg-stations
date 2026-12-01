@@ -9734,6 +9734,29 @@ public final class StationService {
     }
 
     /**
+     * Whether a piece is no gear, or one the protect-list files in scope at {@code stationId}'s action
+     * {@code actionId} refuse: the same two words a station's placement routing asks, for a caller that takes a piece
+     * without a station (the field salvage page). Gear is an item with a weapon, armor or tool group, or the
+     * {@code Utility} type tag.
+     */
+    public static boolean refusedAsGear(@Nonnull String stationId, @Nonnull String actionId,
+            @Nullable ItemStack stack) {
+        if (ItemStack.isEmpty(stack)) {
+            return true;
+        }
+        String itemId = stack.getItemId();
+        String function = liveFunctionOf(itemId);
+        Map<String, String[]> tags = liveRawTagsOf(itemId);
+        String[] types = tags.get("Type");
+        boolean utility = types != null && Arrays.stream(types).anyMatch("Utility"::equalsIgnoreCase);
+        if (function == null && !utility) {
+            return true;
+        }
+        return ProtectListCatalog.getInstance().protects(stationId, actionId, itemId, liveResourceTypeIdsOf(itemId),
+                tags, function, liveQualityOf(stack));
+    }
+
+    /**
      * An item's own quality id, for a material with no stack behind it (a counted pile entry,
      * which a pile keeps as an id and a count), read by {@link ItemReadings#qualityId(Item)}. Null
      * when unresolvable.
