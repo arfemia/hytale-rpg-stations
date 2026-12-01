@@ -17,7 +17,8 @@ overrides it the same way any other Pattern-A asset is overridden - a pack layer
   "Limits": { "MaxSessionsPerWorld": 60, "MaxPuppetsPerWorld": 40, "MaxStashesPerSection": 8,
               "UnattendedIntervalMs": 1000, "MaxUnattendedGatherCycles": 12 },
   "Moments": { "Refused": { "Sounds": ["SFX_Generic_Crafting_Failed"] } },
-  "Refusals": { "RepeatWindowMs": 1500 }
+  "Refusals": { "RepeatWindowMs": 1500 },
+  "Page": { "LogKeep": 25 }
 }
 ```
 
@@ -40,6 +41,9 @@ overrides it the same way any other Pattern-A asset is overridden - a pack layer
 | `Notices.Enabled` | `true` | Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile left working ran dry, a queue moved on with pieces waiting. The telling is the shared library's `WorkNotice` moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. `false` switches every notice off. |
 
 The top-level knobs (`Enabled`, `SummaryHud`, `Limits`, `Moments`, `Refusals`, `Notices`) are independent
+| `Page.LogKeep` | `25` | How many finds the log of a [station page](extending-other-packs.md#the-station-page) remembers for each worker and each log section. The oldest drops out as a new find is written, and a section can list fewer, never more. The most is `200`. |
+
+The top-level knobs (`Enabled`, `SummaryHud`, `Limits`, `Moments`, `Refusals`, `Page`) are independent
 and composable - disabling the summary HUD does not disable the engine, and vice versa. Every leaf
 is nullable within the one file, but the server reads ONE settings file: the jar's default and
 each pack's `Settings.json` go through the asset store's own merge, and the one file that survives

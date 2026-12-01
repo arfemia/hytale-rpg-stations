@@ -571,6 +571,12 @@ public final class StationService {
             // owner-private, so anyone's press re-materializes it.
             respawnDisplayIfMissing(preClaim, blockKey, commandBuffer);
         }
+        // 1.5) The station page: a crouched press with an empty hand opens the readout of a worker who holds a
+        // section of it (an extension's Page), before any action is chosen, so an empty table can be read too.
+        if (sneaking && StationPageOpener.open(store, ref, player, playerRef, asset, preClaim, blockX, blockY, blockZ)) {
+            return;
+        }
+
         // The block's socket-satisfaction readings (rpgstations:socket_filled), computed ONCE per
         // press over EVERY action's sockets: a Block socket is world state at this block, so a
         // sibling action may honestly gate on it too (the cooking pit's Grill yields to Stew the
@@ -722,6 +728,7 @@ public final class StationService {
                     }
                     toast(playerRef, RpgMsg.tr(loadedBefore
                             ? "ui.station.custody.topped_up" : "ui.station.custody.placed"));
+                    StationPageOpener.hintOnce(store, ref, playerRef, player, asset, action, claim);
                     if (armedUnattended) {
                         toast(playerRef, RpgMsg.tr("ui.station.custody.unattended"));
                     }
@@ -1519,9 +1526,7 @@ public final class StationService {
         Custody custody = action.getCustody();
         StationCustodyClaim claim = custody != null ? custodyClaimAt(sessionWorld(s), s.blockX, s.blockY, s.blockZ) : null;
         List<Custody.ResolvedSocket> sockets = custody != null ? custody.effectiveSockets() : List.of();
-        boolean queue = action.getWork() != null && action.getWork().effectiveQueue();
-        s.queueSocketId = queue && claim != null
-                ? StationCustody.nextFilledSocket(sockets, queueWorkable(claim)) : null;
+        s.queueSocketId = queueSocketFor(claim, action, sockets);
         s.factorItem = pieceInCustody(claim, sockets, s.queueSocketId, null);
         return dispatchProgram(s, store, commandBuffer, asset, action, player, steps, attemptCycleIndex, 0, false);
     }
@@ -1855,6 +1860,32 @@ public final class StationService {
         StationCustodyClaim claim = custodyClaimAt(sessionWorld(s), s.blockX, s.blockY, s.blockZ);
         return claim != null && StationCustody.nextFilledSocket(custody.effectiveSockets(),
                 queueWorkable(claim)) != null;
+    }
+
+    /**
+     * Under {@code Work.Queue} the NEXT filled socket in authored order, the one the next pass works; null for an
+     * action with no queue or no claim.
+     */
+    @Nullable
+    private static String queueSocketFor(@Nullable StationCustodyClaim claim, @Nonnull ActionResolver.ResolvedAction action,
+            @Nonnull List<Custody.ResolvedSocket> sockets) {
+        boolean queue = action.getWork() != null && action.getWork().effectiveQueue();
+        return queue && claim != null ? StationCustody.nextFilledSocket(sockets, queueWorkable(claim)) : null;
+    }
+
+    /**
+     * The piece the NEXT pass of {@code action} works at a claim: the queue's next filled socket under
+     * {@code Work.Queue}, else the first Item socket, the same capture a session takes as a pass begins; null when
+     * nothing stands there.
+     */
+    @Nullable
+    static ItemStack nextPiece(@Nullable StationCustodyClaim claim, @Nonnull ActionResolver.ResolvedAction action) {
+        Custody custody = action.getCustody();
+        if (custody == null || claim == null) {
+            return null;
+        }
+        List<Custody.ResolvedSocket> sockets = custody.effectiveSockets();
+        return pieceInCustody(claim, sockets, queueSocketFor(claim, action, sockets), null);
     }
 
     /**
@@ -2438,6 +2469,7 @@ public final class StationService {
         for (Map.Entry<String, Integer> e : result.getFoundItems().entrySet()) {
             s.luckItems.merge(e.getKey(), e.getValue(), Integer::sum);
         }
+        StationFinds.record(store, s.ref, result);
         // A rpgstations:contribution reward buffers its one-shot post for THIS cycle's completed
         // event, which forwards them on oneShotContributions. The pass only ever collects them under
         // a Cycle trigger, so a Completion-trigger roll never queues one nothing would drain. Every
@@ -4257,6 +4289,7 @@ public final class StationService {
 
     /** Disconnect hook; no store, entity is gone. */
     public void stopFor(@Nonnull UUID playerUuid, @Nonnull StopReason reason) {
+        StationPageOpener.forget(playerUuid);
         StationSession s = byPlayer.get(playerUuid);
         if (s != null) {
             stop(s, reason, null, null);
@@ -9314,6 +9347,7 @@ public final class StationService {
         for (Map.Entry<String, Integer> e : result.getFoundItems().entrySet()) {
             notifyLuckyFind(playerRef, e.getKey(), e.getValue());
         }
+        StationFinds.record(store, ref, result);
         for (String cue : result.getCues()) {
             playPresentationAt(world, playerRef, ref, claimActionMoment(claim, cue),
                     claim.blockX, claim.blockY, claim.blockZ);
@@ -9431,7 +9465,7 @@ public final class StationService {
      * (the gathered pile's unique stack, else a bare stack of what it settled).
      */
     @Nonnull
-    private static FactorContext buildGatherFactorContext(@Nonnull Store<EntityStore> store,
+    static FactorContext buildGatherFactorContext(@Nonnull Store<EntityStore> store,
             @Nonnull PlayerRef playerRef, @Nonnull UUID playerId, @Nonnull String stationId,
             @Nullable String actionTarget, @Nonnull ActionResolver.ResolvedAction action,
             @Nonnull Player player, int cycleIndex, @Nullable ItemStack item) {
@@ -9639,7 +9673,7 @@ public final class StationService {
      * item (the item factors answer null there, and a condition over them fails closed).
      */
     @Nullable
-    private static ItemStack gatePiece(@Nullable StationCustodyClaim claim,
+    static ItemStack gatePiece(@Nullable StationCustodyClaim claim,
             @Nonnull ActionResolver.ResolvedAction action) {
         Custody custody = action.getCustody();
         if (custody == null || claim == null) {

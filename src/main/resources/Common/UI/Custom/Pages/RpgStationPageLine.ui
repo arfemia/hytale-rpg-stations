@@ -1,0 +1,15 @@
+// One line of a station page section (appended into #RpgStationPageList by RpgStationPage#build): the kit's body
+// text, one line at the list's full width, so a longer translation ends in an ellipsis rather than crashing the
+// client (a wrapping label of two lines or more stays out of a width that can fall under one ellipsis).
+
+$ZX = "../Common/ZigText.ui";
+
+Group #RpgStationPageLine {
+  Anchor: (Width: 596, Height: 26, Bottom: 2);
+
+  Label #Text {
+    Text: "";
+    Anchor: (Width: 596, Height: 24);
+    Style: (...$ZX.@ZigBodyStyle, Wrap: true, WrapMaxLines: 1);
+  }
+}

@@ -139,7 +139,7 @@ gearset.rpg_disenchanters_kit.badge_held = Disenchanter's Kit: Full, Grimoire in
 # --- owner screens (/zigadmin): generated block, the RPG Stations section ---
 ui.owner.section = RPG Stations
 form.settings.title = Station settings
-form.settings.desc = The engine switch, the ceilings on live stations, the session summary panel and how repeated refusals are answered.
+form.settings.desc = The engine switch, the ceilings on live stations, the session summary panel, how repeated refusals are answered and how many finds a station page remembers.
 form.settings.heading.engine = Engine
 form.settings.enabled = Stations on
 form.settings.enabled.hint = Whether work stations run at all on this server. Off turns every station into a plain block.
@@ -174,6 +174,9 @@ form.settings.summary_hud_color.hint = A hex colour that tints the panel frame, 
 form.settings.heading.refusals = Turned-away presses
 form.settings.refusals_repeat_window_ms = Milliseconds a repeat counts as mashing
 form.settings.refusals_repeat_window_ms.hint = A press turned away again for the same reason at the same station within this time is answered by its sound alone. 0 answers every press in full. Empty means 1500.
+form.settings.heading.page = Station page
+form.settings.page_log_keep = Finds each worker's log remembers
+form.settings.page_log_keep.hint = How many finds the log on a station page remembers for each worker. The oldest drops out as a new find is written. Empty means 25. The most is 200.
 form.pace.title = Extension work pace
 form.pace.desc = How long each cycle takes for the station actions a pack extends.
 form.pace.heading.pace = Cycle length
@@ -250,6 +253,12 @@ form.ladders.heading.share = Crafting share ladder
 form.ladders.note.share = The multiple on the share of a recipe a fallback route keeps.
 form.ladders.share_ladder_words = Share floors
 form.ladders.share_ladder_words.hint = Each floor is a threshold, an equals sign and the multiple it gives once the worker reaches it, separated by commas (11=1.5, 22=2). Floors keep their order and any extra conditions the pack gave them.
+form.page.title = Station pages
+form.page.desc = How many of a worker's last finds the page at a station lists, for the stations a pack gives a page.
+form.page.heading.show = Finds listed
+form.page.note.show = A page section that keeps a finds log lists the last few finds a worker made: a base number plus an amount for each point of the factor that opens it.
+form.page.page_show_words = Finds listed
+form.page.page_show_words.hint = One word for each number, a section name, a dot, Base or Weight, an equals sign and the number, separated by commas (Finds.Base=-5, Finds.Weight=15). Base is the count with no talent, Weight is what each point of that factor adds. A section cannot be added here, and the page never lists more than the server keeps.
 # --- end owner screens ---
 form.settings.heading.notices = Work notices
 form.settings.notices_enabled = Stations tell players about their work

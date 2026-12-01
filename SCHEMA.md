@@ -1913,6 +1913,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Tool` | [Tool](#field-extensionasset-tool) | `null` | Tool overlay (Action target), merged PER LEAF over Durability alone (its drains, its start gate and its Ladder): which tool the action takes stays the action's, so Tags, Gather and Ids authored here are ignored (the validator says so). |
 | `Work` | [Work](#field-extensionasset-work) | `null` | Work overlay (Action target), merged PER LEAF over Unattended, and taking an authored Carry, Overflow, LoadAll, Heap or Intake whole over the action's, so a pack can let an action it does not own keep working while nobody is there, carry a worker's count across a short break, send overflow to nearby chests, load a whole bag in one press, keep several pieces of one item in a socket or take a broken block's drops into a nearby pile, or retune how it does. The loop's own cadence stays the action's (scale it with Pace), so every other Work leaf authored here is ignored (the validator says so). |
 | `StepOverlays` | map of [StepOverlay](#field-extensionasset-stepoverlays-item) | `null` | Per-beat overlays (Action target), keyed by a step Id of the program the action runs (its own beats and every inserted one, matched case-insensitively): each entry's authored leaves replace that beat's own. A key naming no beat is ignored (EXTENSION_ANCHOR_MISSING). |
+| `Page` | [StationPage](#field-extensionasset-page) | `null` | Sections added to the action's station page (Action target), appended in apply order: the readout a worker opens at the station with an empty hand and a crouched press, each section shown only to a worker its own Requires lets in. A section whose Id an earlier one took is skipped. |
 
 <a id="field-extensionasset-target"></a>
 ### ExtensionAsset.Target
@@ -2036,6 +2037,13 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `SkipWhen` | [Requires](#type-requires) | `null` | Replaces the beat's own SkipWhen: a gate asked of the worker as the beat begins, the beat skipped whole when it passes and run as authored when it fails or cannot be answered. |
+
+<a id="field-extensionasset-page"></a>
+### ExtensionAsset.Page
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Sections` | array of [Section](#field-extensionasset-page-sections-item) | `null` | The page's sections, in the order they show. Extensions appended later add theirs after; a section whose Id an earlier one already took is skipped. A section a worker's own Requires refuses is not shown, and a page with no section shown opens nothing. |
 
 <a id="field-extensionasset-contributionscale-floors-item"></a>
 #### ExtensionAsset.ContributionScale.Floors[]
@@ -2224,6 +2232,16 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
+<a id="field-extensionasset-page-sections-item"></a>
+#### ExtensionAsset.Page.Sections[]
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Id` | `string` | `null` | The section's id, written Is_Like_This and matched without regard to case. A Log section keeps its worker's finds under this id, so two stations that name the same Id share one log, and the id stays the same once players hold finds under it. |
+| `TitleKey` | `string` | `null` | The section's heading, a key of rpgstations.lang without the rpgstations. prefix, shipped by the pack that authors the section. Absent: no heading. |
+| `Requires` | [Requires](#type-requires) | `null` | Who sees this section: the shared Requires block (a technique's rank on a worker's record, a permission), asked of the worker who opens the page. Absent: every worker. |
+| `Odds` | [Odds](#field-extensionasset-page-sections-item-odds) | `null` | Shows what the next pass of the action's tables can pay this worker for the piece on the station. |
+| `Log` | [Log](#field-extensionasset-page-sections-item-log) | `null` | Shows, and keeps, this worker's last finds under this section's Id. |
 
 <a id="field-extensionasset-pace-ladder-floors-item"></a>
 ##### ExtensionAsset.Pace.Ladder.Floors[]
@@ -2295,6 +2313,22 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Factors` | array of [FactorTerm](#type-factorterm) | `null` | Weighted factor references SUMMED to the ladder value before the floor lookup; a single-factor ladder is a one-element array, and an empty one resolves to 0. |
 | `Floors` | array of [Floor](#field-extensionasset-tool-durability-ladder-floors-item) | `null` | The multiplier floors; the HIGHEST floor whose Min is reached supplies the multiplier. Empty, or none reached, = the neutral 1.0. |
 
+<a id="field-extensionasset-page-sections-item-odds"></a>
+##### ExtensionAsset.Page.Sections[].Odds
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Items` | array of `string` | `null` | The item ids to show a line for, in this order. A line shows what the next pass can pay of that item (its least and most, and the chance it pays any at all). An item the tables cannot pay for this worker and piece shows no line. Absent: a line for every item the tables could pay. |
+| `Trigger` | `string` | `null` | The trigger of the pass to read, Cycle (every cycle) or Completion (once, at the end). Absent: Cycle, the pass that also draws the tables' pools. |
+| `NextFloor` | [NextFloor](#field-extensionasset-page-sections-item-odds-nextfloor) | `null` | Adds a line telling what the worker's reading of one factor must reach for the next step of a ladder in the tables to pay. |
+
+<a id="field-extensionasset-page-sections-item-log"></a>
+##### ExtensionAsset.Page.Sections[].Log
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Show` | [FactorFormula](#type-factorformula) | `null` | How many of the worker's last finds the page lists, a formula read for the worker (Base plus weighted Factors, held in its Clamp and rounded). Never more than the server keeps (Page.LogKeep in the settings). Absent: every find the server keeps. |
+
 <a id="field-extensionasset-recipe-fallback-craftingshare-ladder"></a>
 ###### ExtensionAsset.Recipe.Fallback.CraftingShare.Ladder
 
@@ -2321,6 +2355,16 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
 | `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
+<a id="field-extensionasset-page-sections-item-odds-nextfloor"></a>
+###### ExtensionAsset.Page.Sections[].Odds.NextFloor
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Factor` | `string` | `null` | The factor id whose reading the ladders step on (such as hytale:stat). |
+| `Param` | `string` | `null` | The factor's param (such as a stat id). |
+| `LabelKey` | `string` | `null` | What the reading is called, a key of rpgstations.lang without the rpgstations. prefix whose value takes the number needed as {0} and the worker's own reading as {1}. Absent: the line is not shown. |
+| `Requires` | [Requires](#type-requires) | `null` | Who sees this line, on top of the section's own Requires (a higher rank of the technique that opens the section). Absent: everyone who sees the section. |
+
 <a id="field-extensionasset-recipe-fallback-craftingshare-ladder-floors-item"></a>
 ###### ExtensionAsset.Recipe.Fallback.CraftingShare.Ladder.Floors[]
 
@@ -2343,6 +2387,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Moments` | map of [Presentation](#type-presentation) | `null` | Engine-wide default cues, keyed by moment id exactly like an action's own Moments (Cycle/Swing/Impact/Completion/Ready/Overdone, Refused and Refused:<Reason>, or a Step:/Cue: id); ids are written Is_Like_This and matched case-insensitively. An entry here sits UNDER every action's entry for the same id, per leaf: the action's authored leaves win and the leaves it omits fall through to this one, so a moment no action dressed still plays. The Refused entries are what a turned-away press answers with, and they resolve nearest-first per leaf: the action's Refused:<Reason>, the action's Refused, this map's Refused:<Reason>, then this map's Refused. An authored empty Sounds array means silence and is different from leaving the key out, which falls through. A refusal cue plays at once: a DelayMs on it, or on one of its Sounds, is read as zero. Under native Parent the map merges PER MOMENT ID. |
 | `Refusals` | [Refusals](#field-settingsasset-refusals) | `null` | How a turned-away press is answered when the same player repeats it: the repeat window inside which the same reason at the same block is answered by its sound alone. |
 | `Notices` | [Notices](#field-settingsasset-notices) | `null` | Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile worked with nobody there ran dry, a queue moved on with pieces waiting. The telling is the shared library's WorkNotice moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. On unless written. |
+| `Page` | [Page](#field-settingsasset-page) | `null` | The station page (the readout a worker opens at a station with an empty hand and a crouched press): how many finds each worker's log keeps. |
 
 <a id="field-settingsasset-summaryhud"></a>
 ### SettingsAsset.SummaryHud
@@ -2382,6 +2427,12 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `Enabled` | `boolean` | `null` | False: no station tells anyone when their work reaches a point, so nothing that answers a WorkNotice (a chime, a mark) ever goes off. True unless written. |
+<a id="field-settingsasset-page"></a>
+### SettingsAsset.Page
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `LogKeep` | `integer` | `null` | How many finds each worker's log keeps for each log section on a station page; once it is full the oldest find is dropped as a new one is written. A section can show fewer, never more. Null (the default) means 25; the most is 200. |
 
 <a id="type-protectlistasset"></a>
 ## ProtectListAsset

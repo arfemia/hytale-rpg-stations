@@ -62,6 +62,7 @@ import com.ziggfreed.rpgstations.station.PatternCatalog;
 import com.ziggfreed.rpgstations.station.StationCatalog;
 import com.ziggfreed.rpgstations.station.StationCustodyBreakSystem;
 import com.ziggfreed.rpgstations.station.StationDeathSystem;
+import com.ziggfreed.rpgstations.station.StationFindsComponent;
 import com.ziggfreed.rpgstations.station.StationFrameSystem;
 import com.ziggfreed.rpgstations.station.StationInterruptDamageSystem;
 import com.ziggfreed.rpgstations.station.StationService;
@@ -150,6 +151,7 @@ public class RpgStationsPlugin extends JavaPlugin {
         registerStationRetrieveInteraction();
         registerFieldSalvagePage();
         registerStationSystems();
+        registerStationFinds();
         registerStationWork();
         RenamedStats.register();
         registerTeardownHooks();
@@ -265,6 +267,15 @@ public class RpgStationsPlugin extends JavaPlugin {
                 }
             }
         });
+    }
+
+    /**
+     * The worker's saved finds log ({@link StationFindsComponent}): a component of its own on the player, so no
+     * record an older release wrote ever holds it, attached as the player connects.
+     */
+    private void registerStationFinds() {
+        StationFindsComponent.register(getEntityStoreRegistry());
+        StationFindsComponent.install(this);
     }
 
     /**

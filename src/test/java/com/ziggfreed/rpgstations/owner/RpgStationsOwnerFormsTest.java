@@ -111,6 +111,35 @@ class RpgStationsOwnerFormsTest {
     }
 
     @Test
+    void aPageShowWordChangesOneLeafOfTheSectionAndKeepsTheRest() {
+        OwnerLift lift = ExtensionOwnerLifts.pageShow("PageShowWords");
+        OwnerLift.Entry entry = entry("""
+                { "Page": { "Sections": [
+                    { "Id": "Odds", "Odds": { "Items": [ "Coin" ] } },
+                    { "Id": "Finds", "Requires": { "Factors": [ { "Factor": "yourmod:technique", "Param": "Log", "Min": 1 } ] },
+                      "Log": { "Show": { "Base": -5, "Factors": [ { "Factor": "yourmod:technique", "Param": "Log", "Weight": 15 } ] } } } ] } }
+                """);
+
+        JsonObject lifted = new JsonObject();
+        lifted.add("Page", entry.below().get("Page"));
+        lift.lift(lifted);
+        assertEquals("[\"Finds.Base=-5\",\"Finds.Weight=15\"]", lifted.get("PageShowWords").toString());
+
+        Map<String, Object> out = lift.lower("PageShowWords", List.of("Finds.Base=-5", "Finds.Weight=20"), entry);
+        List<?> sections = (List<?>) out.get("Page.Sections");
+        assertEquals(2, sections.size(), "the other sections stay");
+        Map<?, ?> finds = (Map<?, ?>) sections.get(1);
+        assertTrue(finds.containsKey("Requires"), "the section keeps its gate");
+        Map<?, ?> show = (Map<?, ?>) ((Map<?, ?>) finds.get("Log")).get("Show");
+        assertEquals(20.0, ((Number) ((Map<?, ?>) ((List<?>) show.get("Factors")).get(0)).get("Weight")).doubleValue());
+
+        assertNull(lift.lower("PageShowWords", List.of("Finds.Base=-5", "Finds.Weight=15"), entry).get("Page.Sections"),
+                "words equal to the packs' write nothing");
+        assertThrows(IllegalArgumentException.class,
+                () -> lift.lower("PageShowWords", List.of("Odds.Base=3"), entry), "a section with no log is not added to");
+    }
+
+    @Test
     void aLadderWordKeepsEachFloorsConditionsByPlace() {
         OwnerLift lift = ExtensionOwnerLifts.ladder("ContributionLadderWords", "ContributionScale.Floors");
         OwnerLift.Entry entry = entry("""

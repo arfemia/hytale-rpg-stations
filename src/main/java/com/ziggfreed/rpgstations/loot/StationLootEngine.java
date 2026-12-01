@@ -20,11 +20,13 @@ import com.ziggfreed.common.loot.FactorLookup;
 import com.ziggfreed.common.loot.GroundSpillSinks;
 import com.ziggfreed.common.loot.LootEngine;
 import com.ziggfreed.common.loot.LootRef;
+import com.ziggfreed.common.loot.reward.LootOutlook;
 import com.ziggfreed.common.loot.reward.RewardKinds;
 import com.ziggfreed.common.subject.Subject;
 import com.ziggfreed.rpgstations.asset.Contribution;
 import com.ziggfreed.rpgstations.asset.EffectRef;
 import com.ziggfreed.rpgstations.station.ExtensionCatalog;
+import com.ziggfreed.rpgstations.station.StationFinds;
 import com.ziggfreed.rpgstations.util.ItemDropUtil;
 import com.ziggfreed.rpgstations.util.Log;
 
@@ -96,6 +98,7 @@ public final class StationLootEngine {
         private int commandsRun;
         private double outputItems;
         private double inputRefund;
+        @Nullable private StationFinds.Plan findPlan;
 
         public GrantResult(boolean cycleTrigger) {
             this.cycleTrigger = cycleTrigger;
@@ -120,7 +123,10 @@ public final class StationLootEngine {
 
         /**
          * The part of {@link #getDropListItems()} paid by a find: a roll not authored
-         * {@code Expected}, or a pool pick. Shown as a windfall (the gold row).
+         * {@code Expected}, or a pool pick, plus what a nested {@code Lootable} reward landed
+         * from a roll of its table not authored {@code Expected} (a find a technique rolls
+         * again, {@code LootOutlook.findsIn}). Shown as a windfall (the gold row) and kept in
+         * the worker's finds log: the one list both read.
          */
         @Nonnull
         public Map<String, Integer> getFoundItems() {
@@ -167,6 +173,15 @@ public final class StationLootEngine {
         }
 
         /**
+         * What the pass read of the worker's finds log just before it rolled ({@link StationFinds#planFor}), or null
+         * when the worker keeps none here; the caller that paid the finds hands it to {@link StationFinds#record}.
+         */
+        @Nullable
+        public StationFinds.Plan getFindPlan() {
+            return findPlan;
+        }
+
+        /**
          * The FRACTIONAL tally of extra units of the cycle's own primary output this pass granted.
          * ADDITIVE, never a multiplier on the produced stack, so this number and the deterministic
          * {@code Yield} number stay directly comparable.
@@ -196,6 +211,8 @@ public final class StationLootEngine {
         @Override
         public void inputRefund(double share) {
             inputRefund = Math.min(1.0, inputRefund + share);
+            return !dropListItems.isEmpty() || !foundItems.isEmpty() || !cues.isEmpty() || !effectGrants.isEmpty()
+                    || !contributions.isEmpty() || commandsRun > 0 || outputItems > 0.0;
         }
 
         @Override
@@ -267,12 +284,17 @@ public final class StationLootEngine {
             @Nullable CommandBuffer<EntityStore> commandBuffer,
             @Nullable Store<EntityStore> store, int blockX, int blockY, int blockZ) {
         GroundSpillSinks spill = stationSinks(player, commandBuffer, store, blockX, blockY, blockZ);
-        return rollAndGrant(resolved, trigger, lookup, () -> ThreadLocalRandom.current().nextDouble(),
+        // The finds log reads the odds BEFORE the roll, against the snapshot the roll uses (null for a worker with no log).
+        StationFinds.Plan findPlan = StationFinds.planFor(stationId, actionId, resolved, trigger,
+                TRIGGER_CYCLE.equalsIgnoreCase(trigger), lookup);
+        GrantResult result = rollAndGrant(resolved, trigger, lookup, () -> ThreadLocalRandom.current().nextDouble(),
                 spill.items(), spill.dropLists(), subjectOf(player, playerRef),
                 playerRef != null
                         ? CommandRewardExecutor.placeholders(playerRef, stationId, actionId, cycleIndex)
                         : null,
                 stationId);
+        result.findPlan = findPlan;
+        return result;
     }
 
     /**
@@ -345,6 +367,9 @@ public final class StationLootEngine {
         }
         for (Map.Entry<String, Integer> entry : shared.getFoundItems().entrySet()) {
             result.foundItems.merge(entry.getKey(), entry.getValue(), Integer::sum);
+        }
+        for (LootOutlook.Find find : LootOutlook.findsIn(shared.getRewardReceipt())) {
+            result.foundItems.merge(find.itemId(), find.count(), Integer::sum);
         }
         result.cues.addAll(shared.getCues());
         result.commandsRun += shared.getCommandsRun();

@@ -84,6 +84,7 @@ import com.ziggfreed.rpgstations.asset.ProtectListAsset;
 import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
 import com.ziggfreed.rpgstations.asset.Puppet;
 import com.ziggfreed.rpgstations.asset.StationAsset;
+import com.ziggfreed.rpgstations.asset.StationPage;
 import com.ziggfreed.rpgstations.asset.StationStep;
 import com.ziggfreed.rpgstations.asset.StructurePatternAsset;
 import com.ziggfreed.rpgstations.loot.StationLootEngine;
@@ -288,6 +289,7 @@ public final class StationValidator {
             // too, and a table an extension appends to is not thereby one a station rolls.
             out.addAll(validateExtensions(extensions, stations, actionAssets,
                     dropListKnown, factorKnown, lootableKnown, rollPoolKnown));
+            out.addAll(validatePages(extensions, TextKeyAudit.liveCatalogue(), factorKnown));
             noteExtensionBonusTables(extensions, lootableKnown, referencedLootables);
             // AFTER every walk that names a table, and BEFORE the drop-list probe, since a table's
             // own drop-list references join that probe through the same collector.
@@ -1658,6 +1660,67 @@ public final class StationValidator {
             }
         }
         return false;
+    }
+
+    /**
+     * {@code Page} coverage on the extensions: {@code PAGE_SECTION_NO_ID} (a section with no {@code Id}, which the page
+     * skips), {@code PAGE_SECTION_DUPLICATE_ID} (a second section of one extension on an {@code Id} already taken,
+     * which is skipped), {@code PAGE_SECTION_EMPTY} (neither {@code Odds} nor {@code Log}, so it would show a heading
+     * and nothing), {@code PAGE_TEXT_KEY_UNKNOWN} (a {@code TitleKey} or {@code NextFloor.LabelKey} no loaded
+     * language file answers, read as {@code rpgstations.<key>}) and {@code UNKNOWN_FACTOR} on a {@code NextFloor} or a
+     * {@code Requires} factor. Wired into the live full pass, beside {@link #validateExtensions}.
+     */
+    @Nonnull
+    public static List<Finding> validatePages(@Nonnull Collection<ExtensionAsset> extensions,
+            @Nonnull Predicate<String> langKeyKnown, @Nonnull Predicate<String> factorKnown) {
+        List<Finding> out = new ArrayList<>();
+        for (ExtensionAsset ext : extensions) {
+            StationPage page = ext == null ? null : ext.getPage();
+            StationPage.Section[] sections = page == null ? null : page.getSections();
+            if (sections == null) {
+                continue;
+            }
+            String extId = ext.getId() == null ? "(unnamed)" : ext.getId();
+            Set<String> seen = new HashSet<>();
+            for (int i = 0; i < sections.length; i++) {
+                StationPage.Section section = sections[i];
+                if (section == null) {
+                    continue;
+                }
+                String label = "Extension '" + extId + "' Page.Sections[" + i + "]";
+                if (section.key().isEmpty()) {
+                    out.add(Finding.warning(DOMAIN, "PAGE_SECTION_NO_ID",
+                            label + " has no Id, so the page skips it", extId));
+                } else if (!seen.add(section.key())) {
+                    out.add(Finding.warning(DOMAIN, "PAGE_SECTION_DUPLICATE_ID",
+                            label + " repeats the Id '" + section.getId() + "' of an earlier section, so it is skipped", extId));
+                }
+                if (section.getOdds() == null && section.getLog() == null) {
+                    out.add(Finding.warning(DOMAIN, "PAGE_SECTION_EMPTY",
+                            label + " authors neither Odds nor Log, so it shows nothing", extId));
+                }
+                checkPageKey(section.getTitleKey(), label + ".TitleKey", extId, langKeyKnown, out);
+                checkConditionFactors(section.getRequires() == null ? null : section.getRequires().getFactors(),
+                        label + ".Requires", extId, factorKnown, out);
+                StationPage.NextFloor next = section.getOdds() == null ? null : section.getOdds().getNextFloor();
+                if (next != null) {
+                    checkPageKey(next.getLabelKey(), label + ".Odds.NextFloor.LabelKey", extId, langKeyKnown, out);
+                    if (next.getFactor() != null && !next.getFactor().isBlank() && !factorKnown.test(next.getFactor())) {
+                        out.add(Finding.warning(DOMAIN, "UNKNOWN_FACTOR",
+                                label + ".Odds.NextFloor references unknown factor '" + next.getFactor() + "'", extId));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void checkPageKey(@Nullable String key, @Nonnull String label, @Nonnull String extId,
+            @Nonnull Predicate<String> langKeyKnown, @Nonnull List<Finding> out) {
+        if (key != null && !key.isBlank() && !langKeyKnown.test("rpgstations." + key)) {
+            out.add(Finding.warning(DOMAIN, "PAGE_TEXT_KEY_UNKNOWN",
+                    label + " names 'rpgstations." + key + "', which no loaded language file answers", extId));
+        }
     }
 
     private static void checkExtensionPayload(boolean authored, @Nonnull String payloadKey,

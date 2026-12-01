@@ -69,6 +69,9 @@ public final class RpgStationsOwnerMenu {
     /** The form path of an extension's crafting share ladder. */
     public static final String SHARE_LADDER_WORDS = "ShareLadderWords";
 
+    /** The form path of a station page's finds-log counts, one {@code <Id>.Base} or {@code <Id>.Weight} word per leaf. */
+    public static final String PAGE_SHOW_WORDS = "PageShowWords";
+
     private static final OwnerAssetFile.Fold<RpgStationsSettingsAsset> SETTINGS_ASSETS = new OwnerAssetFile.Fold<>();
     private static final OwnerAssetFile.Fold<ExtensionAsset> EXTENSION_ASSETS = new OwnerAssetFile.Fold<>();
 
@@ -91,7 +94,8 @@ public final class RpgStationsOwnerMenu {
                 ExtensionOwnerLifts.ladder(PACE_LADDER_WORDS, "Pace.Ladder.Floors"),
                 ExtensionOwnerLifts.ladder(YIELD_LADDER_WORDS, "Recipe.Yield.Ladder.Floors"),
                 ExtensionOwnerLifts.ladder(WEAR_LADDER_WORDS, "Tool.Durability.Ladder.Floors"),
-                ExtensionOwnerLifts.ladder(SHARE_LADDER_WORDS, "Recipe.Fallback.CraftingShare.Ladder.Floors"));
+                ExtensionOwnerLifts.ladder(SHARE_LADDER_WORDS, "Recipe.Fallback.CraftingShare.Ladder.Floors"),
+                ExtensionOwnerLifts.pageShow(PAGE_SHOW_WORDS));
     }
 
     /**

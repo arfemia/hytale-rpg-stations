@@ -151,6 +151,105 @@ public final class ExtensionOwnerLifts {
     }
 
     /**
+     * A station page's finds-log counts ({@code Page.Sections[].Log.Show}), one or two words a section that keeps a log:
+     * {@code <Id>.Base=<n>} (the count with no rank) and, when the section's formula has a weighted term, {@code <Id>.Weight=<n>}
+     * (what each point of that term adds, the first one). A section is named by its {@code Id}; a section or a leaf
+     * the pack does not have cannot be added. The write puts the whole {@code Page.Sections} list back with the changed
+     * leaves only when it reads otherwise than the layer under the owner's word.
+     *
+     * @param formPath the path the form names ({@code PageShowWords})
+     */
+    @Nonnull
+    public static OwnerLift pageShow(@Nonnull String formPath) {
+        final String leaf = "Page.Sections";
+        return OwnerLifts.words(formPath,
+                entry -> {
+                    JsonArray sections = arrayAt(entry, leaf);
+                    if (sections == null) {
+                        return null;
+                    }
+                    List<String> out = new ArrayList<>();
+                    for (JsonElement element : sections) {
+                        JsonObject show = element.isJsonObject() ? showOf(element.getAsJsonObject()) : null;
+                        String id = element.isJsonObject() ? OwnerLifts.text(element.getAsJsonObject().get("Id")) : null;
+                        if (show == null || id == null) {
+                            continue;
+                        }
+                        String base = OwnerLifts.text(show.get("Base"));
+                        out.add(id + ".Base=" + (base == null ? "0" : base));
+                        JsonObject term = firstTerm(show);
+                        String weight = term == null ? null : OwnerLifts.text(term.get("Weight"));
+                        if (term != null) {
+                            out.add(id + ".Weight=" + (weight == null ? "1" : weight));
+                        }
+                    }
+                    return out;
+                },
+                (words, entry) -> {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    if (words == null || words.isEmpty()) {
+                        out.put(leaf, null);
+                        return out;
+                    }
+                    JsonArray rows = new JsonArray();
+                    JsonArray base = baseArray(entry, leaf);
+                    if (base == null) {
+                        throw new IllegalArgumentException("has no page sections to change");
+                    }
+                    for (JsonElement element : base) {
+                        rows.add(element.deepCopy());
+                    }
+                    for (String word : words) {
+                        int eq = word.indexOf('=');
+                        int dot = word.lastIndexOf('.', eq < 0 ? word.length() : eq);
+                        if (eq <= 0 || dot <= 0 || dot > eq) {
+                            throw new IllegalArgumentException("'" + word + "' is not a section, a dot, Base or Weight, an equals sign and a number");
+                        }
+                        String id = word.substring(0, dot).trim();
+                        String which = word.substring(dot + 1, eq).trim();
+                        double value = number(word.substring(eq + 1).trim(), word);
+                        JsonObject show = null;
+                        for (JsonElement element : rows) {
+                            if (element.isJsonObject() && id.equalsIgnoreCase(OwnerLifts.text(element.getAsJsonObject().get("Id")))) {
+                                show = showOf(element.getAsJsonObject());
+                            }
+                        }
+                        if (show == null) {
+                            throw new IllegalArgumentException("has no section '" + id + "' that counts a log: a section cannot be added here");
+                        }
+                        if ("Base".equalsIgnoreCase(which)) {
+                            show.add("Base", new JsonPrimitive(value));
+                        } else if ("Weight".equalsIgnoreCase(which) && firstTerm(show) != null) {
+                            firstTerm(show).add("Weight", new JsonPrimitive(value));
+                        } else {
+                            throw new IllegalArgumentException("'" + word + "' names " + which + ", which this section does not have");
+                        }
+                    }
+                    out.put(leaf, sameAsBelow(rows, entry, leaf) ? null : OwnerLifts.javaValue(rows));
+                    return out;
+                });
+    }
+
+    /** The {@code Log.Show} object of a page section, or null when it keeps no counted log. */
+    @Nullable
+    private static JsonObject showOf(@Nonnull JsonObject section) {
+        JsonElement log = section.get("Log");
+        JsonElement show = log != null && log.isJsonObject() ? log.getAsJsonObject().get("Show") : null;
+        return show != null && show.isJsonObject() ? show.getAsJsonObject() : null;
+    }
+
+    /** The first weighted term of a formula, or null. */
+    @Nullable
+    private static JsonObject firstTerm(@Nonnull JsonObject formula) {
+        JsonElement terms = formula.get("Factors");
+        if (terms != null && terms.isJsonArray() && !terms.getAsJsonArray().isEmpty()
+                && terms.getAsJsonArray().get(0).isJsonObject()) {
+            return terms.getAsJsonArray().get(0).getAsJsonObject();
+        }
+        return null;
+    }
+
+    /**
      * The floor a word starts from, so it keeps the bounds the pack gave it: the pack's floor with the same threshold;
      * else, for a threshold the owner changed, the pack's floor at the same place when no word keeps that floor's own
      * threshold; else a fresh floor with no bounds.

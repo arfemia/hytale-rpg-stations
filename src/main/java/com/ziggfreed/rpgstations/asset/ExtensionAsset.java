@@ -42,7 +42,7 @@ import com.ziggfreed.common.loot.stamp.StatRollEntry;
  * {@code EXTENSION_PAYLOAD_MISMATCH} - see {@link #payloadAllowedFor}):
  * <table><tr><th>Target</th><th>Payload keys</th></tr>
  * <tr><td>Station</td><td>Actions</td></tr>
- * <tr><td>Action (bare or {@code {Station, Action}}-scoped)</td><td>Steps, Anchors, Bonus, Conversions, PerCycleContributions, ContributionScale, Pace, Puppet, Custody, Recipe, Tool, Work, StepOverlays</td></tr>
+ * <tr><td>Action (bare or {@code {Station, Action}}-scoped)</td><td>Steps, Anchors, Bonus, Conversions, PerCycleContributions, ContributionScale, Pace, Puppet, Custody, Recipe, Tool, Work, StepOverlays, Page</td></tr>
  * <tr><td>Lootable</td><td>Rolls</td></tr>
  * <tr><td>RollPool</td><td>Entries</td></tr></table>
  *
@@ -120,6 +120,7 @@ public final class ExtensionAsset implements JsonAssetWithMap<String, DefaultAss
     public static final String PAYLOAD_TOOL = "Tool";
     public static final String PAYLOAD_WORK = "Work";
     public static final String PAYLOAD_STEP_OVERLAYS = "StepOverlays";
+    public static final String PAYLOAD_PAGE = "Page";
 
     /**
      * The ONE apply-order tuple ({@code Priority} ascending so a higher priority applies LATER and
@@ -153,6 +154,7 @@ public final class ExtensionAsset implements JsonAssetWithMap<String, DefaultAss
     @Nullable private StationAsset.Tool tool;
     @Nullable private StationAsset.Work work;
     @Nullable private Map<String, StepOverlay> stepOverlays;
+    @Nullable private StationPage page;
 
     public static final AssetBuilderCodec<String, ExtensionAsset> CODEC = AssetBuilderCodec.builder(
                     ExtensionAsset.class,
@@ -226,6 +228,9 @@ public final class ExtensionAsset implements JsonAssetWithMap<String, DefaultAss
             .appendInherited(new KeyedCodec<>("StepOverlays", new MapCodec<>(StepOverlay.CODEC, LinkedHashMap::new), false),
                     (a, v) -> a.stepOverlays = v, a -> a.stepOverlays, (a, p) -> a.stepOverlays = p.stepOverlays)
             .documentation("Per-beat overlays (Action target), keyed by a step Id of the program the action runs (its own beats and every inserted one, matched case-insensitively): each entry's authored leaves replace that beat's own. A key naming no beat is ignored (EXTENSION_ANCHOR_MISSING).").add()
+            .appendInherited(new KeyedCodec<>("Page", StationPage.CODEC, false),
+                    (a, v) -> a.page = v, a -> a.page, (a, p) -> a.page = p.page)
+            .documentation("Sections added to the action's station page (Action target), appended in apply order: the readout a worker opens at the station with an empty hand and a crouched press, each section shown only to a worker its own Requires lets in. A section whose Id an earlier one took is skipped.").add()
             .build();
 
     public ExtensionAsset() {
@@ -379,10 +384,23 @@ public final class ExtensionAsset implements JsonAssetWithMap<String, DefaultAss
         return work;
     }
 
+    /** The station-page sections this extension adds (Action target); null = none. */
+    @Nullable
+    public StationPage getPage() {
+        return page;
+    }
+
     /** The per-beat overlays (Action target), keyed by step Id; null = none. */
     @Nullable
     public Map<String, StepOverlay> getStepOverlays() {
         return stepOverlays;
+    }
+
+    /** Java-side test/fixture helper for the station-page payload; not part of any codec fold. */
+    @Nonnull
+    public ExtensionAsset withPage(@Nullable StationPage page) {
+        this.page = page;
+        return this;
     }
 
     /** Java-side test/fixture helper for the four overlay payloads; not part of any codec fold. */
@@ -428,7 +446,8 @@ public final class ExtensionAsset implements JsonAssetWithMap<String, DefaultAss
                         || PAYLOAD_CONTRIBUTION_SCALE.equals(payloadKey) || PAYLOAD_PACE.equals(payloadKey)
                         || PAYLOAD_PUPPET.equals(payloadKey) || PAYLOAD_CUSTODY.equals(payloadKey)
                         || PAYLOAD_RECIPE.equals(payloadKey) || PAYLOAD_TOOL.equals(payloadKey)
-                        || PAYLOAD_WORK.equals(payloadKey) || PAYLOAD_STEP_OVERLAYS.equals(payloadKey);
+                        || PAYLOAD_WORK.equals(payloadKey) || PAYLOAD_STEP_OVERLAYS.equals(payloadKey)
+                        || PAYLOAD_PAGE.equals(payloadKey);
             case Target.LOOTABLE:
                 return PAYLOAD_ROLLS.equals(payloadKey);
             case Target.ROLLPOOL:

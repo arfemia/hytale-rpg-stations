@@ -31,6 +31,7 @@ import com.ziggfreed.common.codec.Rotation;
 import com.ziggfreed.common.loot.stamp.RollPoolConfig;
 import com.ziggfreed.common.loot.stamp.StatRollEntry;
 import com.ziggfreed.rpgstations.asset.StationAsset;
+import com.ziggfreed.rpgstations.asset.StationPage;
 import com.ziggfreed.rpgstations.asset.StationStep;
 import com.ziggfreed.common.codec.Vec3;
 import com.ziggfreed.common.codec.Vec3i;
@@ -282,6 +283,33 @@ public final class ExtensionCatalog {
      * An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid
      * PER LEAF and its {@code Work.Carry} over the base's.
      */
+     * An action's station-page sections: every matching extension's {@code Page.Sections} in apply order, a section
+     * whose id (any case) an earlier one took skipped. Empty when no extension adds a page.
+     */
+    @Nonnull
+    public List<StationPage.Section> pageSectionsFor(@Nullable String stationId, @Nonnull String actionId) {
+        List<ExtensionAsset> exts = extensionsFor(ExtensionAsset.Target.ACTION, actionId, stationId);
+        if (exts.isEmpty()) {
+            return List.of();
+        }
+        List<StationPage.Section> out = new ArrayList<>();
+        Set<String> taken = new LinkedHashSet<>();
+        for (ExtensionAsset ext : exts) {
+            StationPage page = ext.getPage();
+            StationPage.Section[] sections = page == null ? null : page.getSections();
+            if (sections == null) {
+                continue;
+            }
+            for (StationPage.Section section : sections) {
+                if (section != null && !section.key().isEmpty() && taken.add(section.key())) {
+                    out.add(section);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid PER LEAF. */
     @Nullable
     public StationAsset.Work applyToActionWork(@Nullable String stationId, @Nonnull String actionId,
             @Nullable StationAsset.Work base) {
@@ -1477,6 +1505,9 @@ public final class ExtensionCatalog {
         }
         if (ext.getStepOverlays() != null && !ext.getStepOverlays().isEmpty()) {
             out.add(ExtensionAsset.PAYLOAD_STEP_OVERLAYS);
+        }
+        if (ext.getPage() != null) {
+            out.add(ExtensionAsset.PAYLOAD_PAGE);
         }
         return out;
     }

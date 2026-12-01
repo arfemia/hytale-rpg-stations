@@ -1,0 +1,26 @@
+{
+  "$Comment": "RPG Stations' station page screen on the owner menu (/zigadmin): one row per station extension that adds sections to a station's page, each opening the counts of its finds log (how many of a worker's last finds a section lists); saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next page a worker opens uses it. Reset takes yours back out. Which factor opens a section, which factor a next-step line reads and every word a section shows are authoring and stay in the extension file. How many finds each worker's log remembers is Page.LogKeep on the settings screen. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.page.title",
+  "Description": "rpgstations.form.page.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 160,
+  "File": "RpgStations/extensions.json",
+  "Entries": {
+    "Having": "Page"
+  },
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.page.heading.show",
+      "Note": "rpgstations.form.page.note.show",
+      "Fields": [
+        {
+          "Path": "PageShowWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.page.page_show_words",
+          "Hint": "rpgstations.form.page.page_show_words.hint"
+        }
+      ]
+    }
+  ]
+}

@@ -61,6 +61,7 @@ public final class RpgStationsSettingsAsset
     @Nullable private Map<String, Presentation> moments;
     @Nullable private Refusals refusals;
     @Nullable private Notices notices;
+    @Nullable private Page page;
 
     public static final AssetBuilderCodec<String, RpgStationsSettingsAsset> CODEC = AssetBuilderCodec.builder(
                     RpgStationsSettingsAsset.class,
@@ -100,6 +101,10 @@ public final class RpgStationsSettingsAsset
                     (a, v) -> a.notices = v, a -> a.notices, (a, parent) -> a.notices = parent.notices)
             .documentation("Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile worked with nobody there ran dry, a queue moved on with pieces waiting. The telling is the shared library's WorkNotice moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. On unless written.")
             .metadata(new UIEditorSectionStart("Notices")).add()
+            .appendInherited(new KeyedCodec<>("Page", Page.CODEC, false),
+                    (a, v) -> a.page = v, a -> a.page, (a, parent) -> a.page = parent.page)
+            .documentation("The station page (the readout a worker opens at a station with an empty hand and a crouched press): how many finds each worker's log keeps.")
+            .metadata(new UIEditorSectionStart("Station page")).add()
             .build();
 
     public RpgStationsSettingsAsset() {
@@ -184,6 +189,17 @@ public final class RpgStationsSettingsAsset
         return refusals;
     }
 
+    /** The station-page knobs, or {@code null} when the owner authored none (every leaf reader-defaulted). */
+    @Nullable
+    public Page getPage() {
+        return page;
+    }
+
+    /** {@link Page#effectiveLogKeep()} over {@link #getPage()}, the reader default when the group is absent. */
+    public int effectiveLogKeep() {
+        return page != null ? page.effectiveLogKeep() : Page.DEFAULT_LOG_KEEP;
+    }
+
     /** {@link Refusals#effectiveRepeatWindowMs()} over {@link #getRefusals()}, the reader default when the group is absent. */
     public long effectiveRefusalRepeatWindowMs() {
         return refusals != null ? refusals.effectiveRepeatWindowMs() : Refusals.DEFAULT_REPEAT_WINDOW_MS;
@@ -231,6 +247,46 @@ public final class RpgStationsSettingsAsset
         /** {@link #enabled} reader-defaulted to {@code true}. */
         public boolean isEnabled() {
             return enabled == null || enabled;
+        }
+    }
+
+    /**
+     * The station page's knobs. {@link #logKeep} is how many finds a worker's saved log keeps for each log section,
+     * the oldest dropped as a newer one is written (a bound on what is saved, so a section's own {@code Log.Show}
+     * can only show fewer). Defaults to {@value #DEFAULT_LOG_KEEP}.
+     */
+    public static final class Page {
+
+        /** The {@link #logKeep} reader default. */
+        public static final int DEFAULT_LOG_KEEP = 25;
+
+        /** The most a log may keep, whatever is authored: the log is saved with the player, so it stays small. */
+        public static final int MAX_LOG_KEEP = 200;
+
+        @Nullable protected Integer logKeep;
+
+        public static final BuilderCodec<Page> CODEC = BuilderCodec.builder(Page.class, Page::new)
+                .appendInherited(new KeyedCodec<>("LogKeep", Codec.INTEGER, false),
+                        (o, v) -> o.logKeep = v, o -> o.logKeep, (o, p) -> o.logKeep = p.logKeep)
+                .documentation("How many finds each worker's log keeps for each log section on a station page; once it is full the oldest find is dropped as a new one is written. A section can show fewer, never more. Null (the default) means 25; the most is 200.")
+                .addValidator(CodecWarnValidators.positive("Page.LogKeep should be positive.")).add()
+                .build();
+
+        @Nonnull
+        public static Page of(@Nullable Integer logKeep) {
+            Page p = new Page();
+            p.logKeep = logKeep;
+            return p;
+        }
+
+        @Nullable
+        public Integer getLogKeep() {
+            return logKeep;
+        }
+
+        /** {@link #logKeep} with the reader default, held between 1 and {@value #MAX_LOG_KEEP}. */
+        public int effectiveLogKeep() {
+            return logKeep == null || logKeep <= 0 ? DEFAULT_LOG_KEEP : Math.min(logKeep, MAX_LOG_KEEP);
         }
     }
 
