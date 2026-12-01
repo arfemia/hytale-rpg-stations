@@ -60,6 +60,7 @@ public final class RpgStationsSettingsAsset
     @Nullable private Limits limits;
     @Nullable private Map<String, Presentation> moments;
     @Nullable private Refusals refusals;
+    @Nullable private Notices notices;
 
     public static final AssetBuilderCodec<String, RpgStationsSettingsAsset> CODEC = AssetBuilderCodec.builder(
                     RpgStationsSettingsAsset.class,
@@ -95,6 +96,10 @@ public final class RpgStationsSettingsAsset
                     (a, v) -> a.refusals = v, a -> a.refusals, (a, parent) -> a.refusals = parent.refusals)
             .documentation("How a turned-away press is answered when the same player repeats it: the repeat window inside which the same reason at the same block is answered by its sound alone.")
             .metadata(new UIEditorSectionStart("Refusals")).add()
+            .appendInherited(new KeyedCodec<>("Notices", Notices.CODEC, false),
+                    (a, v) -> a.notices = v, a -> a.notices, (a, parent) -> a.notices = parent.notices)
+            .documentation("Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile worked with nobody there ran dry, a queue moved on with pieces waiting. The telling is the shared library's WorkNotice moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. On unless written.")
+            .metadata(new UIEditorSectionStart("Notices")).add()
             .build();
 
     public RpgStationsSettingsAsset() {
@@ -182,6 +187,51 @@ public final class RpgStationsSettingsAsset
     /** {@link Refusals#effectiveRepeatWindowMs()} over {@link #getRefusals()}, the reader default when the group is absent. */
     public long effectiveRefusalRepeatWindowMs() {
         return refusals != null ? refusals.effectiveRepeatWindowMs() : Refusals.DEFAULT_REPEAT_WINDOW_MS;
+    }
+
+    /** The notice knobs, or {@code null} when the owner authored none (notices on). */
+    @Nullable
+    public Notices getNotices() {
+        return notices;
+    }
+
+    /** Does a station tell its worker when their work reaches a point? On unless the owner switched it off. */
+    public boolean noticesEnabled() {
+        return notices == null || notices.isEnabled();
+    }
+
+    /**
+     * Whether a station raises the shared library's WorkNotice moment for the player whose work it is (a round
+     * finished, the work ended, an unattended pile ran dry, a queue moved on). One switch, in its own group so a later
+     * notice knob has a home beside it.
+     */
+    public static final class Notices {
+
+        @Nullable protected Boolean enabled;
+
+        public static final BuilderCodec<Notices> CODEC = BuilderCodec.builder(Notices.class, Notices::new)
+                .appendInherited(new KeyedCodec<>("Enabled", Codec.BOOLEAN, false),
+                        (o, v) -> o.enabled = v, o -> o.enabled, (o, p) -> o.enabled = p.enabled)
+                .documentation("False: no station tells anyone when their work reaches a point, so nothing that answers a WorkNotice (a chime, a mark) ever goes off. True unless written.")
+                .metadata(EditorSchema.defaultValue(true)).add()
+                .build();
+
+        @Nonnull
+        public static Notices of(@Nullable Boolean enabled) {
+            Notices n = new Notices();
+            n.enabled = enabled;
+            return n;
+        }
+
+        @Nullable
+        public Boolean getEnabled() {
+            return enabled;
+        }
+
+        /** {@link #enabled} reader-defaulted to {@code true}. */
+        public boolean isEnabled() {
+            return enabled == null || enabled;
+        }
     }
 
     /**

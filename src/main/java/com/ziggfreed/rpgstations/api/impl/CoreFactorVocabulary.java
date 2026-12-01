@@ -15,6 +15,7 @@ import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.ziggfreed.common.factor.FactorCondition;
 import com.ziggfreed.common.factor.FactorConditions;
 import com.ziggfreed.common.factor.FactorContext;
+import com.ziggfreed.common.factor.FactorContributions;
 import com.ziggfreed.common.factor.FactorProvider;
 import com.ziggfreed.common.factor.FactorRegistry;
 import com.ziggfreed.common.factor.HytaleFactors;
@@ -92,6 +93,25 @@ final class CoreFactorVocabulary {
     void registerPortable(@Nonnull String factorId, @Nullable String owner) {
         registry.register(factorId, owner,
                 portableForwarders.computeIfAbsent(factorId, id -> ctx -> portable.resolve(id, ctx)));
+    }
+
+    /**
+     * The one provider every session-only id is claimed with server-wide: it never answers, since away from a station
+     * pass there is no session to read.
+     */
+    @Nonnull
+    private static final FactorProvider NO_SESSION = ctx -> null;
+
+    /**
+     * Claim a session-only id ({@code rpgstations:cycle_count}) across every vocabulary on the server, answering
+     * nothing ({@code null}, so a condition on it fails closed exactly as an unknown id does). This vocabulary's own
+     * registration still answers it at every station pass, since a registry reads its own ledger first; the claim only
+     * tells every other reader (a loot table's {@code Requires} rolled for a quest's Claim, an audit) that the id is
+     * this engine's, so content naming it audits clean on a server running stations. One provider instance, so a
+     * second {@code registerBuiltins()} call re-registers silently.
+     */
+    void claimSessionOnly(@Nonnull String factorId, @Nullable String owner) {
+        FactorContributions.register(factorId, owner, NO_SESSION);
     }
 
     /** Is {@code factorId} registered? (A validator's known-factor check.) */

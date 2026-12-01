@@ -3530,7 +3530,8 @@ public final class StationValidator {
                 ignored.add("Queue");
             }
             reportIgnoredOverlayLeaves(ignored, label + ".Work",
-                    "only Unattended overlays (scale the loop with Pace, post amounts through PerCycleContributions)",
+                    "only Unattended, Carry, Overflow, LoadAll, Heap and Intake overlay (scale the loop with Pace, post amounts "
+                            + "through PerCycleContributions)",
                     extId, out);
         }
     }

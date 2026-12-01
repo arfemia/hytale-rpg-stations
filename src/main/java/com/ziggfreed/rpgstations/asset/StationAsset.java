@@ -322,6 +322,11 @@ public final class StationAsset
         @Nullable protected Boolean looping;
         @Nullable protected Boolean queue;
         @Nullable protected Unattended unattended;
+        @Nullable protected Carry carry;
+        @Nullable protected Overflow overflow;
+        @Nullable protected LoadAll loadAll;
+        @Nullable protected Heap heap;
+        @Nullable protected Intake intake;
 
         public static final BuilderCodec<Work> CODEC = BuilderCodec.builder(Work.class, Work::new)
                 .appendInherited(new KeyedCodec<>("CycleMs", Codec.LONG, false),
@@ -361,7 +366,243 @@ public final class StationAsset
                         (o, v) -> o.unattended = v, o -> o.unattended, (o, p) -> o.unattended = p.unattended)
                 .documentation("Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it.")
                 .metadata(new UIEditorSectionStart("Unattended")).add()
+                .appendInherited(new KeyedCodec<>("Carry", Carry.CODEC, false),
+                        (o, v) -> o.carry = v, o -> o.carry, (o, p) -> o.carry = p.carry)
+                .documentation("Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle.")
+                .add()
+                .appendInherited(new KeyedCodec<>("Overflow", Overflow.CODEC, false),
+                        (o, v) -> o.overflow = v, o -> o.overflow, (o, p) -> o.overflow = p.overflow)
+                .documentation("Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station.")
+                .add()
+                .appendInherited(new KeyedCodec<>("LoadAll", LoadAll.CODEC, false),
+                        (o, v) -> o.loadAll = v, o -> o.loadAll, (o, p) -> o.loadAll = p.loadAll)
+                .documentation("Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack.")
+                .add()
+                .appendInherited(new KeyedCodec<>("Heap", Heap.CODEC, false),
+                        (o, v) -> o.heap = v, o -> o.heap, (o, p) -> o.heap = p.heap)
+                .documentation("Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece.")
+                .add()
+                .appendInherited(new KeyedCodec<>("Intake", Intake.CODEC, false),
+                        (o, v) -> o.intake = v, o -> o.intake, (o, p) -> o.intake = p.intake)
+                .documentation("Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). Absent: a broken block drops where it stood.")
+                .add()
                 .build();
+
+        /**
+         * The load-all press ({@code Work.LoadAll}): {@code QualityMax}, a per-presser formula read at the press, is the
+         * highest item quality value (the {@code hytale:item_quality} reading: the game's Common 1, Uncommon 2) a further
+         * piece may carry; 0 or less loads nothing more.
+         */
+        public static final class LoadAll {
+            @Nullable protected FactorFormula qualityMax;
+
+            public static final BuilderCodec<LoadAll> CODEC = BuilderCodec.builder(LoadAll.class, LoadAll::new)
+                    .appendInherited(new KeyedCodec<>("QualityMax", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.qualityMax = v, o -> o.qualityMax, (o, p) -> o.qualityMax = p.qualityMax)
+                    .documentation("The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none.")
+                    .add()
+                    .build();
+
+            @Nonnull
+            public static LoadAll of(@Nullable FactorFormula qualityMax) {
+                LoadAll l = new LoadAll();
+                l.qualityMax = qualityMax;
+                return l;
+            }
+
+            @Nullable
+            public FactorFormula getQualityMax() {
+                return qualityMax == null || qualityMax.isEmpty() ? null : qualityMax;
+            }
+        }
+
+        /**
+         * The heap ({@code Work.Heap}): {@code Max}, how many pieces of one item a single-item socket holds at most for
+         * the worker (the first included; 1 or less heaps nothing), and {@code QualityMax}, the highest item quality value
+         * a further piece may carry, both per-worker formulas read at the press.
+         */
+        public static final class Heap {
+            @Nullable protected FactorFormula max;
+            @Nullable protected FactorFormula qualityMax;
+
+            public static final BuilderCodec<Heap> CODEC = BuilderCodec.builder(Heap.class, Heap::new)
+                    .appendInherited(new KeyedCodec<>("Max", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.max = v, o -> o.max, (o, p) -> o.max = p.max)
+                    .documentation("How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap.")
+                    .add()
+                    .appendInherited(new KeyedCodec<>("QualityMax", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.qualityMax = v, o -> o.qualityMax, (o, p) -> o.qualityMax = p.qualityMax)
+                    .documentation("The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality.")
+                    .add()
+                    .build();
+
+            @Nonnull
+            public static Heap of(@Nullable FactorFormula max, @Nullable FactorFormula qualityMax) {
+                Heap h = new Heap();
+                h.max = max;
+                h.qualityMax = qualityMax;
+                return h;
+            }
+
+            @Nullable
+            public FactorFormula getMax() {
+                return max == null || max.isEmpty() ? null : max;
+            }
+
+            @Nullable
+            public FactorFormula getQualityMax() {
+                return qualityMax == null || qualityMax.isEmpty() ? null : qualityMax;
+            }
+        }
+
+        @Nullable
+        public Heap getHeap() {
+            return heap;
+        }
+
+        /** A copy of this group carrying {@code heap} in place of its own, every other leaf shared. */
+        @Nonnull
+        public Work copyWithHeap(@Nullable Heap heap) {
+            Work w = copyWithUnattended(unattended);
+            w.heap = heap;
+            return w;
+        }
+
+        /**
+         * The intake ({@code Work.Intake}): {@code Within}, a per-worker formula read at the break, is how many blocks
+         * from the worker a loaded pile of theirs at this action may stand to take the drops of a block they break; 0
+         * or less, none.
+         */
+        public static final class Intake {
+            @Nullable protected FactorFormula within;
+
+            public static final BuilderCodec<Intake> CODEC = BuilderCodec.builder(Intake.class, Intake::new)
+                    .appendInherited(new KeyedCodec<>("Within", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.within = v, o -> o.within, (o, p) -> o.within = p.within)
+                    .documentation("Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none.")
+                    .add()
+                    .build();
+
+            @Nonnull
+            public static Intake of(@Nullable FactorFormula within) {
+                Intake i = new Intake();
+                i.within = within;
+                return i;
+            }
+
+            @Nullable
+            public FactorFormula getWithin() {
+                return within == null || within.isEmpty() ? null : within;
+            }
+        }
+
+        @Nullable
+        public Intake getIntake() {
+            return intake;
+        }
+
+        /** A copy of this group carrying {@code intake} in place of its own, every other leaf shared. */
+        @Nonnull
+        public Work copyWithIntake(@Nullable Intake intake) {
+            Work w = copyWithUnattended(unattended);
+            w.intake = intake;
+            return w;
+        }
+
+        @Nullable
+        public LoadAll getLoadAll() {
+            return loadAll;
+        }
+
+        /** A copy of this group carrying {@code loadAll} in place of its own, every other leaf shared. */
+        @Nonnull
+        public Work copyWithLoadAll(@Nullable LoadAll loadAll) {
+            Work w = copyWithUnattended(unattended);
+            w.loadAll = loadAll;
+            return w;
+        }
+
+        /**
+         * Overflow chests ({@code Work.Overflow}): {@code Within}, a per-worker formula read at engage, is how many
+         * blocks from the station (in each axis) a chest takes what the worker's bag cannot; 0 or less, none.
+         */
+        public static final class Overflow {
+            @Nullable protected FactorFormula within;
+
+            public static final BuilderCodec<Overflow> CODEC = BuilderCodec.builder(Overflow.class, Overflow::new)
+                    .appendInherited(new KeyedCodec<>("Within", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.within = v, o -> o.within, (o, p) -> o.within = p.within)
+                    .documentation("Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none.")
+                    .add()
+                    .build();
+
+            @Nonnull
+            public static Overflow of(@Nullable FactorFormula within) {
+                Overflow o = new Overflow();
+                o.within = within;
+                return o;
+            }
+
+            @Nullable
+            public FactorFormula getWithin() {
+                return within == null || within.isEmpty() ? null : within;
+            }
+        }
+
+        @Nullable
+        public Overflow getOverflow() {
+            return overflow;
+        }
+
+        /** A copy of this group carrying {@code overflow} in place of its own, every other leaf shared. */
+        @Nonnull
+        public Work copyWithOverflow(@Nullable Overflow overflow) {
+            Work w = copyWithUnattended(unattended);
+            w.overflow = overflow;
+            return w;
+        }
+
+        /**
+         * The carry of a session's cycle count across a short break ({@code Work.Carry}): {@code Within}, a per-worker
+         * formula read at engage, is how many seconds after the worker's last session at the same station and action
+         * ended a new one still carries its count; 0 or less carries nothing. A count formula, so an extension can key
+         * it on a worker's reading (a technique's rank).
+         */
+        public static final class Carry {
+            @Nullable protected FactorFormula within;
+
+            public static final BuilderCodec<Carry> CODEC = BuilderCodec.builder(Carry.class, Carry::new)
+                    .appendInherited(new KeyedCodec<>("Within", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.within = v, o -> o.within, (o, p) -> o.within = p.within)
+                    .documentation("Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries.")
+                    .add()
+                    .build();
+
+            @Nonnull
+            public static Carry of(@Nullable FactorFormula within) {
+                Carry c = new Carry();
+                c.within = within;
+                return c;
+            }
+
+            @Nullable
+            public FactorFormula getWithin() {
+                return within == null || within.isEmpty() ? null : within;
+            }
+        }
+
+        @Nullable
+        public Carry getCarry() {
+            return carry;
+        }
+
+        /** A copy of this group carrying {@code carry} in place of its own, every other leaf shared (an overlay's shape). */
+        @Nonnull
+        public Work copyWithCarry(@Nullable Carry carry) {
+            Work w = copyWithUnattended(unattended);
+            w.carry = carry;
+            return w;
+        }
 
         @Nonnull
         public static Work of(@Nullable Long cycleMs, @Nullable Long maxDurationMs,
@@ -413,6 +654,11 @@ public final class StationAsset
             w.looping = looping;
             w.queue = queue;
             w.unattended = unattended;
+            w.carry = carry;
+            w.overflow = overflow;
+            w.loadAll = loadAll;
+            w.heap = heap;
+            w.intake = intake;
             return w;
         }
 

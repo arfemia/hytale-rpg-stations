@@ -95,6 +95,7 @@ public final class StationLootEngine {
         private final boolean cycleTrigger;
         private int commandsRun;
         private double outputItems;
+        private double inputRefund;
 
         public GrantResult(boolean cycleTrigger) {
             this.cycleTrigger = cycleTrigger;
@@ -178,9 +179,23 @@ public final class StationLootEngine {
             return outputItems;
         }
 
+        /**
+         * The share (0 to 1) of what the cycle used up that this pass hands back to the worker
+         * ({@code rpgstations:input_refund}, summed and held at 1), which the session gives back out of its last
+         * committed input.
+         */
+        public double getInputRefund() {
+            return inputRefund;
+        }
+
         public boolean anyGranted() {
             return !dropListItems.isEmpty() || !cues.isEmpty() || !effectGrants.isEmpty()
-                    || !contributions.isEmpty() || commandsRun > 0 || outputItems > 0.0;
+                    || !contributions.isEmpty() || commandsRun > 0 || outputItems > 0.0 || inputRefund > 0.0;
+        }
+
+        @Override
+        public void inputRefund(double share) {
+            inputRefund = Math.min(1.0, inputRefund + share);
         }
 
         @Override

@@ -251,3 +251,6 @@ form.ladders.note.share = The multiple on the share of a recipe a fallback route
 form.ladders.share_ladder_words = Share floors
 form.ladders.share_ladder_words.hint = Each floor is a threshold, an equals sign and the multiple it gives once the worker reaches it, separated by commas (11=1.5, 22=2). Floors keep their order and any extra conditions the pack gave them.
 # --- end owner screens ---
+form.settings.heading.notices = Work notices
+form.settings.notices_enabled = Stations tell players about their work
+form.settings.notices_enabled.hint = When on, a station tells the player whose work it is when a round finishes, the work ends, a pile left working runs dry or a queue moves on, for another mod to answer with a chime or a mark. Off, nothing answers.

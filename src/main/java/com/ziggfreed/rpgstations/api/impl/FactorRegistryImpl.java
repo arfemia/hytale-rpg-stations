@@ -134,6 +134,11 @@ public final class FactorRegistryImpl implements FactorRegistry {
     public void registerBuiltins() {
         register("rpgstations:session_seconds", OWNER, (ctx, param) -> (double) ctx.sessionSeconds());
         register("rpgstations:cycle_count", OWNER, (ctx, param) -> (double) ctx.cycleIndex());
+        // Both are claimed server-wide too, answering nothing away from a station pass (this vocabulary's own
+        // registration answers first at one), so a table's Requires naming one audits clean and still reads
+        // "cannot tell" in a quest's Claim.
+        core.claimSessionOnly("rpgstations:session_seconds", OWNER);
+        core.claimSessionOnly("rpgstations:cycle_count", OWNER);
         // socket_filled goes through the NULLABLE core seam for the same reason tool_power does:
         // a socket id this context carries no reading for (a typo, or a site that never resolved
         // sockets - a pattern-activation gate, a consumer-built context) must answer "cannot

@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.ziggfreed.common.factor.FactorContributions;
 import com.ziggfreed.common.factor.HytaleFactors;
 import com.ziggfreed.common.loot.stamp.StampFactors;
 import com.ziggfreed.rpgstations.api.FactorContext;
@@ -50,6 +51,19 @@ public class FactorRegistryImplTest {
         assertTrue(FactorRegistryImpl.getInstance().isKnown("hytale:tool_quality"));
         assertTrue(FactorRegistryImpl.getInstance().isKnown("hytale:tool_item_level"));
         assertTrue(FactorRegistryImpl.getInstance().isKnown("hytale:stat"));
+    }
+
+    @Test
+    void sessionOnlyIds_areClaimedServerWideAndAnswerNothingAwayFromAStation() {
+        FactorRegistryImpl.getInstance().registerBuiltins();
+        for (String id : List.of("rpgstations:session_seconds", "rpgstations:cycle_count")) {
+            assertTrue(FactorContributions.isContributed(id), id + " is known to every vocabulary");
+            assertNull(FactorContributions.provider(id).resolve(
+                    com.ziggfreed.common.factor.FactorContext.builder().build()), // FQN-OK: the api's FactorContext shares the simple name
+                    id + " reads 'cannot tell' with no station pass");
+        }
+        // The station's own registration still answers first at a pass.
+        assertEquals(7.0, FactorRegistryImpl.getInstance().resolve("rpgstations:cycle_count", null, ctx(0, 7, 0, 100)));
     }
 
     /** The portable item family a payout table reads the worked piece through. */

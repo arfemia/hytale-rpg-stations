@@ -757,8 +757,11 @@ final class StationStepHandlers {
             // Only a stack THIS drain consumed is ledgered for an interrupted-iteration refund: one
             // already left dangling on its pile before the drain (the 1.0.0 leftover shape) is
             // cleared off the pile but never put back, since the piece it stood for is gone.
+            // A heap's further real stacks the drain consumed come off first (the unique's own take clears the leaf).
+            List<ItemStack> heapTaken = claim != null ? claim.takeHeapDrained(socketId) : List.of();
             ItemStack unique = claim != null ? claim.takeUniqueIfDrained(socketId) : null;
             if (anchorBlockKey != null) {
+                StationService.recordIterationConsumedHeap(ctx.session, anchorBlockKey, socketId, heapTaken);
                 StationService.recordIterationConsumedCustody(ctx.session, anchorBlockKey, socketId, drainedOut);
                 StationService.recordIterationConsumedUnique(ctx.session, anchorBlockKey, socketId,
                         StationCustodyLedger.pieceTaken(drainedOut, unique));
@@ -770,7 +773,7 @@ final class StationStepHandlers {
             if (unique != null) {
                 StationService.getInstance().onUniqueConsumed(ctx.session, step.getAt(), socketId, ctx.commandBuffer);
             }
-            taken.addAll(ConsumedInput.fromPile(socketId, drainedOut, unique));
+            taken.addAll(ConsumedInput.fromHeapPile(socketId, drainedOut, unique, heapTaken));
         }
         // One dirty mark for the whole drain batch: the claim is a view over the block's
         // chunk-persisted stash, and an unmarked mutation survives only until the section unloads.

@@ -1,6 +1,7 @@
 package com.ziggfreed.rpgstations.station;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -103,7 +104,23 @@ public final class StationMetadataGuard {
         Function<String, String> read = refusedPieces(socketId -> {
             ItemStack unique = claim.uniqueStack(socketId);
             return unique != null ? unique.getItemId() : null;
-        }, socketId -> ItemReadings.undeclaredMetadataKeys(claim.uniqueStack(socketId)));
+        }, socketId -> {
+            // Every real stack the socket keeps is judged: the first piece and each piece of a heap, so a piece
+            // with undeclared data can never be consumed behind a clean first one. Unreadable anywhere reads null.
+            Set<String> keys = ItemReadings.undeclaredMetadataKeys(claim.uniqueStack(socketId));
+            if (keys == null) {
+                return null;
+            }
+            Set<String> all = new HashSet<>(keys);
+            for (ItemStack piece : claim.heapStacks(socketId)) {
+                Set<String> more = ItemReadings.undeclaredMetadataKeys(piece);
+                if (more == null) {
+                    return null;
+                }
+                all.addAll(more);
+            }
+            return all;
+        });
         Map<String, Optional<String>> memo = new HashMap<>();
         return socketId -> memo.computeIfAbsent(socketId, id -> Optional.ofNullable(read.apply(id))).orElse(null);
     }

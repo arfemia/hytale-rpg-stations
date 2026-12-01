@@ -278,7 +278,10 @@ public final class ExtensionCatalog {
         return out;
     }
 
-    /** An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid PER LEAF. */
+    /**
+     * An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid
+     * PER LEAF and its {@code Work.Carry} over the base's.
+     */
     @Nullable
     public StationAsset.Work applyToActionWork(@Nullable String stationId, @Nonnull String actionId,
             @Nullable StationAsset.Work base) {
@@ -438,14 +441,46 @@ public final class ExtensionCatalog {
     }
 
     /**
-     * ONE per-leaf {@code Work} overlay (PURE) over {@code Unattended} alone: the loop's cadence and bounds are the
-     * base's whatever the overlay authors. A null overlay, or one authoring no Unattended, is the identity; a base
+     * ONE per-leaf {@code Work} overlay (PURE) over {@code Unattended}, {@code Carry}, {@code Overflow},
+     * {@code LoadAll}, {@code Heap} and {@code Intake} alone: the loop's cadence and bounds are the base's whatever the overlay authors; an authored
+     * {@code Carry}, {@code Overflow}, {@code LoadAll}, {@code Heap} or {@code Intake} replaces the base's whole. A null overlay, or one authoring no Unattended, is the identity; a base
      * with no Work at all takes a Work carrying the overlay's Unattended alone (every other leaf at its reader
      * default).
      */
     @Nullable
     static StationAsset.Work overlayWork(@Nullable StationAsset.Work base, @Nullable StationAsset.Work overlay) {
-        if (overlay == null || overlay.getUnattended() == null) {
+        if (overlay == null) {
+            return base;
+        }
+        // Carry (a per-worker count formula) replaces the base's whole when the overlay authors one.
+        StationAsset.Work out = overlayUnattended(base, overlay);
+        if (overlay.getCarry() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null)).copyWithCarry(overlay.getCarry());
+        }
+        if (overlay.getOverflow() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithOverflow(overlay.getOverflow());
+        }
+        if (overlay.getLoadAll() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithLoadAll(overlay.getLoadAll());
+        }
+        if (overlay.getHeap() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithHeap(overlay.getHeap());
+        }
+        if (overlay.getIntake() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithIntake(overlay.getIntake());
+        }
+        return out;
+    }
+
+    /** The {@code Unattended} half of {@link #overlayWork}: per leaf, the identity when the overlay authors none. */
+    @Nullable
+    private static StationAsset.Work overlayUnattended(@Nullable StationAsset.Work base,
+            @Nonnull StationAsset.Work overlay) {
+        if (overlay.getUnattended() == null) {
             return base;
         }
         StationAsset.Work.Unattended baseU = base != null ? base.getUnattended() : null;

@@ -52,6 +52,11 @@ public final class ItemDropUtil {
             Log.warn("STATION items lost - no store available to drop at (" + x + "," + y + "," + z + ")");
             return false;
         }
+        // Work.Overflow: inside a worker's pass with a reach, the chests near the station take what they can first.
+        stacks = OverflowChests.into(store, x, y, z, stacks);
+        if (stacks.isEmpty()) {
+            return true;
+        }
         Vector3d pos = new Vector3d(x + 0.5, y + 1.0, z + 0.5);
         return commandBuffer != null
                 ? NativeLootService.spawnInWorld(store, commandBuffer, pos, new Rotation3f(Rotation3f.IDENTITY), stacks)

@@ -11,6 +11,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import com.hypixel.hytale.server.core.inventory.ItemStack;
+import com.ziggfreed.common.match.ItemMatch;
 import com.ziggfreed.common.world.stash.BlockStash;
 import com.ziggfreed.common.world.stash.StashPile;
 import com.ziggfreed.rpgstations.asset.Custody;
@@ -347,6 +348,13 @@ final class StationCustodyClaim {
         return pile != null ? tallyOf(pile) : 0;
     }
 
+    /** The socket pile's item ids and counts as kept (null for an absent pile); read only, never written through. */
+    @Nullable
+    Map<String, Integer> pileItems(@Nonnull String socketId) {
+        StashPile pile = stash.pile(socketId);
+        return pile != null ? pile.getItems() : null;
+    }
+
     /** True when the socket's pile holds no items (absent piles included). */
     boolean isEmpty(@Nonnull String socketId) {
         StashPile pile = stash.pile(socketId);
@@ -423,6 +431,9 @@ final class StationCustodyClaim {
             return null;
         }
         pile.setUnique(null);
+        // A heap's further stacks went with the last of its item too (a caller that ledgers them
+        // takes them first, through takeHeapDrained), so none outlives the piece it stood beside.
+        pile.setUniques(null);
         return unique;
     }
 
@@ -436,10 +447,116 @@ final class StationCustodyClaim {
         }
     }
 
+    /** A stack's quantity, read through a guard; an unreadable stack counts as one. */
+    private static int quantityOf(@Nonnull ItemStack stack) {
+        try {
+            return Math.max(1, stack.getQuantity());
+        } catch (Throwable t) {
+            return 1;
+        }
+    }
+
+    // ==================== the heap (Work.Heap): further real stacks beside the unique one ====================
+    //
+    // The pile's tally counts every piece of the heap; its Uniques leaf keeps each further piece as
+    // its own real stack, oldest first, beside the unique stack (the first piece). A further stack
+    // stands for a piece only while the tally still counts it (StationCustodyHeap#countedExtras), so
+    // a drain that took part of the heap leaves the stacks past the tally as the ones it consumed.
+
+    /**
+     * The heap's further real stacks the tally still counts, oldest first, beside the unique stack;
+     * empty for a pile that keeps none, or whose first piece is gone.
+     */
+    @Nonnull
+    List<ItemStack> heapStacks(@Nonnull String socketId) {
+        StashPile pile = stash.pile(socketId);
+        if (pile == null) {
+            return List.of();
+        }
+        List<ItemStack> extras = pile.getUniques();
+        ItemStack unique = extras.isEmpty() ? null : uniqueStack(socketId);
+        if (unique == null) {
+            return List.of();
+        }
+        int counted = countedHeap(pile, unique, extras, 0);
+        return List.copyOf(extras.subList(0, counted));
+    }
+
+    /** How many pieces the socket's heap holds, its first included; 0 when the pile is no heap. */
+    int heapPieces(@Nonnull String socketId) {
+        List<ItemStack> extras = heapStacks(socketId);
+        return extras.isEmpty() ? 0 : 1 + extras.size();
+    }
+
+    /**
+     * Keeps one more real stack in the socket's heap, after the caller counted it into the tally
+     * ({@link #addTo}): any stack the tally no longer counts (a drain's leftover) is dropped first,
+     * so the new piece is never hidden behind a stale one. The caller marks dirty.
+     */
+    void addHeapStack(@Nonnull String socketId, @Nonnull ItemStack stack) {
+        StashPile pile = stash.ensurePile(socketId);
+        ItemStack unique = uniqueStack(socketId);
+        List<ItemStack> extras = pile.getUniques();
+        int kept = unique == null ? 0 : countedHeap(pile, unique, extras, quantityOf(stack));
+        List<ItemStack> next = new ArrayList<>(extras.subList(0, kept));
+        next.add(stack);
+        pile.setUniques(next);
+    }
+
+    /**
+     * Takes the heap's real stacks a drain consumed OFF the pile: those past what the tally still
+     * counts (every one, once the first piece is gone as well), answered in pile order for the refund
+     * ledger and the consumption report. Empty when the drain took none. The caller marks dirty.
+     */
+    @Nonnull
+    List<ItemStack> takeHeapDrained(@Nonnull String socketId) {
+        StashPile pile = stash.pile(socketId);
+        if (pile == null) {
+            return List.of();
+        }
+        List<ItemStack> extras = pile.getUniques();
+        if (extras.isEmpty()) {
+            return List.of();
+        }
+        int kept = heapStacks(socketId).size();
+        if (kept >= extras.size()) {
+            return List.of();
+        }
+        List<ItemStack> taken = List.copyOf(extras.subList(kept, extras.size()));
+        pile.setUniques(extras.subList(0, kept));
+        return taken;
+    }
+
+    /**
+     * How many of {@code extras} the pile's tally counts beside {@code unique}, holding back
+     * {@code reserved} pieces of room for a stack the caller has counted but not yet kept.
+     */
+    private static int countedHeap(@Nonnull StashPile pile, @Nonnull ItemStack unique,
+            @Nonnull List<ItemStack> extras, int reserved) {
+        String itemId = uniqueItemId(unique);
+        int tally = 0;
+        Map<String, Integer> items = pile.getItems();
+        if (itemId != null && items != null) {
+            for (Map.Entry<String, Integer> e : items.entrySet()) {
+                if (e.getValue() != null && e.getValue() > 0 && ItemMatch.itemId(itemId, e.getKey())) {
+                    tally += e.getValue();
+                }
+            }
+        }
+        List<Integer> quantities = new ArrayList<>(extras.size());
+        for (ItemStack extra : extras) {
+            quantities.add(quantityOf(extra));
+        }
+        return StationCustodyHeap.countedExtras(tally - quantityOf(unique) - reserved,
+                StationCustodyHeap.quantities(quantities));
+    }
+
     /**
      * One concrete {@link ItemStack} per tallied item id of ONE socket's pile - prefers its unique
      * stack (metadata preserved) while the tally still counts it; a drained unique stack is not
-     * handed back (see {@link #uniqueStack(String)}).
+     * handed back (see {@link #uniqueStack(String)}). A heap hands back its unique stack and every
+     * further real stack the tally counts, each as itself, and anything the tally counts beyond
+     * them as bare stacks, so no piece of a heap is ever lost.
      */
     @Nonnull
     List<ItemStack> toItemStacks(@Nonnull String socketId) {
@@ -448,6 +565,20 @@ final class StationCustodyClaim {
             return List.of();
         }
         ItemStack unique = uniqueStack(socketId);
+        List<ItemStack> heap = unique != null ? heapStacks(socketId) : List.of();
+        if (unique != null && !heap.isEmpty()) {
+            List<ItemStack> out = new ArrayList<>(1 + heap.size());
+            out.add(unique);
+            out.addAll(heap);
+            Map<String, Integer> rest = StationCustodyLedger.countsBesidePieces(
+                    pile.getItems() != null ? pile.getItems() : Map.of(), out);
+            for (Map.Entry<String, Integer> e : rest.entrySet()) {
+                if (e.getValue() != null && e.getValue() > 0) {
+                    out.add(new ItemStack(e.getKey(), e.getValue()));
+                }
+            }
+            return out;
+        }
         if (unique != null) {
             return List.of(unique);
         }
@@ -789,17 +920,29 @@ final class StationCustodyClaim {
         addTo(MAIN_PILE, ownerId, itemId, quantity);
     }
 
-    /** The item count across EVERY pile - the per-block total the custody-level {@code MaxQuantity} caps. */
+    /**
+     * The item count across EVERY pile - the per-block total the custody-level {@code MaxQuantity}
+     * caps - with each heap counted as the one placement its first piece made
+     * ({@link StationCustodyHeap#capUnits}: its further pieces never take block room).
+     */
     int totalQuantity() {
         Map<String, StashPile> piles = stash.getPiles();
         if (piles == null) {
             return 0;
         }
         int total = 0;
-        for (StashPile pile : piles.values()) {
-            if (pile != null) {
-                total += tallyOf(pile);
+        for (Map.Entry<String, StashPile> e : piles.entrySet()) {
+            StashPile pile = e.getValue();
+            if (pile == null) {
+                continue;
             }
+            int heapQuantity = 0;
+            if (e.getKey() != null && !pile.getUniques().isEmpty()) {
+                for (ItemStack extra : heapStacks(e.getKey())) {
+                    heapQuantity += quantityOf(extra);
+                }
+            }
+            total += StationCustodyHeap.capUnits(tallyOf(pile), heapQuantity);
         }
         return total;
     }

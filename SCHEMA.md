@@ -137,6 +137,11 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Looping` | `boolean` | `null` | Does the program (implicit or authored Steps) re-run every CycleMs? Default true (the classic loop); false completes the whole session after one run (the ritual shape). |
 | `Queue` | `boolean` | `null` | Run the authored Steps program once per FILLED custody socket, in authored socket order, each run working that one socket's piece (it is the piece the factors read and the piece the Convert phase consumes) until every socket is empty. Default false. Meant for a Looping false ritual over several single-item sockets; a one-socket station is unaffected. |
 | `Unattended` | [Unattended](#field-actionasset-work-unattended) | `null` | Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it. |
+| `Carry` | [Carry](#field-actionasset-work-carry) | `null` | Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle. |
+| `Overflow` | [Overflow](#field-actionasset-work-overflow) | `null` | Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station. |
+| `LoadAll` | [LoadAll](#field-actionasset-work-loadall) | `null` | Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack. |
+| `Heap` | [Heap](#field-actionasset-work-heap) | `null` | Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece. |
+| `Intake` | [Intake](#field-actionasset-work-intake) | `null` | Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). Absent: a broken block drops where it stood. |
 
 <a id="field-actionasset-anchors-item"></a>
 ### ActionAsset.Anchors[]
@@ -281,6 +286,42 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Requires` | [Requires](#type-requires) | `null` | A gate asked of the LOADER as each load is placed: once a loader it passes for places material, the pile is marked to keep working while nobody is there, and the mark stays with the pile until it is emptied, so a loader who later loses what the gate asks, or another player topping the pile up, never stops it. A pile only ever loaded by players the gate refuses is worked attended only. Absent = every pile works unattended. |
 | `MaxQuantity` | [FactorFormula](#type-factorformula) | `null` | How much input one load hands to unattended work, counted in input units: Base plus its weighted Factors, read of the LOADER as each load is placed, held in Clamp and rounded. Each load sets the allowance afresh, settling spends it, and once it is spent the pile waits for its next load (or works attended). The pile itself may hold more: what is over the allowance stays for the next load or a worker. Absent = the whole pile. |
 | `GatherMaxCycles` | [FactorFormula](#type-factorformula) | `null` | The most accrued cycles one gather pays out, read of the GATHERER: Base plus its weighted Factors, held in Clamp and rounded, never below one. MaxCycles still caps each settle; this replaces it at the gather end only, so whoever gathers can be paid for more (or fewer) of the cycles the pile worked. Absent = MaxCycles. |
+
+<a id="field-actionasset-work-carry"></a>
+#### ActionAsset.Work.Carry
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries. |
+
+<a id="field-actionasset-work-overflow"></a>
+#### ActionAsset.Work.Overflow
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none. |
+
+<a id="field-actionasset-work-loadall"></a>
+#### ActionAsset.Work.LoadAll
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none. |
+
+<a id="field-actionasset-work-heap"></a>
+#### ActionAsset.Work.Heap
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Max` | [FactorFormula](#type-factorformula) | `null` | How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap. |
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality. |
+
+<a id="field-actionasset-work-intake"></a>
+#### ActionAsset.Work.Intake
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
 
 <a id="field-actionasset-contributionscale-floors-item"></a>
 #### ActionAsset.ContributionScale.Floors[]
@@ -542,6 +583,11 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Looping` | `boolean` | `null` | Does the program (implicit or authored Steps) re-run every CycleMs? Default true (the classic loop); false completes the whole session after one run (the ritual shape). |
 | `Queue` | `boolean` | `null` | Run the authored Steps program once per FILLED custody socket, in authored socket order, each run working that one socket's piece (it is the piece the factors read and the piece the Convert phase consumes) until every socket is empty. Default false. Meant for a Looping false ritual over several single-item sockets; a one-socket station is unaffected. |
 | `Unattended` | [Unattended](#field-actiondef-work-unattended) | `null` | Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it. |
+| `Carry` | [Carry](#field-actiondef-work-carry) | `null` | Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle. |
+| `Overflow` | [Overflow](#field-actiondef-work-overflow) | `null` | Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station. |
+| `LoadAll` | [LoadAll](#field-actiondef-work-loadall) | `null` | Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack. |
+| `Heap` | [Heap](#field-actiondef-work-heap) | `null` | Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece. |
+| `Intake` | [Intake](#field-actiondef-work-intake) | `null` | Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). Absent: a broken block drops where it stood. |
 
 <a id="field-actiondef-anchors-item"></a>
 ### ActionDef.Anchors[]
@@ -686,6 +732,42 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Requires` | [Requires](#type-requires) | `null` | A gate asked of the LOADER as each load is placed: once a loader it passes for places material, the pile is marked to keep working while nobody is there, and the mark stays with the pile until it is emptied, so a loader who later loses what the gate asks, or another player topping the pile up, never stops it. A pile only ever loaded by players the gate refuses is worked attended only. Absent = every pile works unattended. |
 | `MaxQuantity` | [FactorFormula](#type-factorformula) | `null` | How much input one load hands to unattended work, counted in input units: Base plus its weighted Factors, read of the LOADER as each load is placed, held in Clamp and rounded. Each load sets the allowance afresh, settling spends it, and once it is spent the pile waits for its next load (or works attended). The pile itself may hold more: what is over the allowance stays for the next load or a worker. Absent = the whole pile. |
 | `GatherMaxCycles` | [FactorFormula](#type-factorformula) | `null` | The most accrued cycles one gather pays out, read of the GATHERER: Base plus its weighted Factors, held in Clamp and rounded, never below one. MaxCycles still caps each settle; this replaces it at the gather end only, so whoever gathers can be paid for more (or fewer) of the cycles the pile worked. Absent = MaxCycles. |
+
+<a id="field-actiondef-work-carry"></a>
+#### ActionDef.Work.Carry
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries. |
+
+<a id="field-actiondef-work-overflow"></a>
+#### ActionDef.Work.Overflow
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none. |
+
+<a id="field-actiondef-work-loadall"></a>
+#### ActionDef.Work.LoadAll
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none. |
+
+<a id="field-actiondef-work-heap"></a>
+#### ActionDef.Work.Heap
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Max` | [FactorFormula](#type-factorformula) | `null` | How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap. |
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality. |
+
+<a id="field-actiondef-work-intake"></a>
+#### ActionDef.Work.Intake
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
 
 <a id="field-actiondef-contributionscale-floors-item"></a>
 #### ActionDef.ContributionScale.Floors[]
@@ -1829,7 +1911,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Entries` | array of [StatRollEntry](#type-statrollentry) | `null` | Appended StatRollEntry entries (RollPool target). |
 | `Recipe` | [Recipe](#field-extensionasset-recipe) | `null` | Recipe overlay (Action target), merged PER LEAF: Batch, every Yield leaf, and the Fallback routes' CraftingShare and EssenceOnly leaves. An authored leaf wins and an omitted one keeps the action's own. The recipe's rows stay the action's: append rows through Conversions, and Conversions, FromCrafting, Doneness and Fallback.Input authored here are ignored (the validator says so). |
 | `Tool` | [Tool](#field-extensionasset-tool) | `null` | Tool overlay (Action target), merged PER LEAF over Durability alone (its drains, its start gate and its Ladder): which tool the action takes stays the action's, so Tags, Gather and Ids authored here are ignored (the validator says so). |
-| `Work` | [Work](#field-extensionasset-work) | `null` | Work overlay (Action target), merged PER LEAF over Unattended alone, so a pack can let an action it does not own keep working while nobody is there, or retune how it does. The loop's own cadence stays the action's (scale it with Pace), so every other Work leaf authored here is ignored (the validator says so). |
+| `Work` | [Work](#field-extensionasset-work) | `null` | Work overlay (Action target), merged PER LEAF over Unattended, and taking an authored Carry, Overflow, LoadAll, Heap or Intake whole over the action's, so a pack can let an action it does not own keep working while nobody is there, carry a worker's count across a short break, send overflow to nearby chests, load a whole bag in one press, keep several pieces of one item in a socket or take a broken block's drops into a nearby pile, or retune how it does. The loop's own cadence stays the action's (scale it with Pace), so every other Work leaf authored here is ignored (the validator says so). |
 | `StepOverlays` | map of [StepOverlay](#field-extensionasset-stepoverlays-item) | `null` | Per-beat overlays (Action target), keyed by a step Id of the program the action runs (its own beats and every inserted one, matched case-insensitively): each entry's authored leaves replace that beat's own. A key naming no beat is ignored (EXTENSION_ANCHOR_MISSING). |
 
 <a id="field-extensionasset-target"></a>
@@ -1942,6 +2024,11 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Looping` | `boolean` | `null` | Does the program (implicit or authored Steps) re-run every CycleMs? Default true (the classic loop); false completes the whole session after one run (the ritual shape). |
 | `Queue` | `boolean` | `null` | Run the authored Steps program once per FILLED custody socket, in authored socket order, each run working that one socket's piece (it is the piece the factors read and the piece the Convert phase consumes) until every socket is empty. Default false. Meant for a Looping false ritual over several single-item sockets; a one-socket station is unaffected. |
 | `Unattended` | [Unattended](#field-extensionasset-work-unattended) | `null` | Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it. |
+| `Carry` | [Carry](#field-extensionasset-work-carry) | `null` | Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle. |
+| `Overflow` | [Overflow](#field-extensionasset-work-overflow) | `null` | Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station. |
+| `LoadAll` | [LoadAll](#field-extensionasset-work-loadall) | `null` | Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack. |
+| `Heap` | [Heap](#field-extensionasset-work-heap) | `null` | Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece. |
+| `Intake` | [Intake](#field-extensionasset-work-intake) | `null` | Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). Absent: a broken block drops where it stood. |
 
 <a id="field-extensionasset-stepoverlays-item"></a>
 ### ExtensionAsset.StepOverlays[]
@@ -2102,6 +2189,42 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `MaxQuantity` | [FactorFormula](#type-factorformula) | `null` | How much input one load hands to unattended work, counted in input units: Base plus its weighted Factors, read of the LOADER as each load is placed, held in Clamp and rounded. Each load sets the allowance afresh, settling spends it, and once it is spent the pile waits for its next load (or works attended). The pile itself may hold more: what is over the allowance stays for the next load or a worker. Absent = the whole pile. |
 | `GatherMaxCycles` | [FactorFormula](#type-factorformula) | `null` | The most accrued cycles one gather pays out, read of the GATHERER: Base plus its weighted Factors, held in Clamp and rounded, never below one. MaxCycles still caps each settle; this replaces it at the gather end only, so whoever gathers can be paid for more (or fewer) of the cycles the pile worked. Absent = MaxCycles. |
 
+<a id="field-extensionasset-work-carry"></a>
+#### ExtensionAsset.Work.Carry
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries. |
+
+<a id="field-extensionasset-work-overflow"></a>
+#### ExtensionAsset.Work.Overflow
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none. |
+
+<a id="field-extensionasset-work-loadall"></a>
+#### ExtensionAsset.Work.LoadAll
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none. |
+
+<a id="field-extensionasset-work-heap"></a>
+#### ExtensionAsset.Work.Heap
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Max` | [FactorFormula](#type-factorformula) | `null` | How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap. |
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality. |
+
+<a id="field-extensionasset-work-intake"></a>
+#### ExtensionAsset.Work.Intake
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
+
 <a id="field-extensionasset-pace-ladder-floors-item"></a>
 ##### ExtensionAsset.Pace.Ladder.Floors[]
 
@@ -2219,6 +2342,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Limits` | [Limits](#field-settingsasset-limits) | `null` | Ceilings a server owner can set on what this engine is allowed to have live at once (sessions and puppets per world, placed-input stashes per chunk section), plus the unattended pass's per-world visit interval and a ceiling on how many accrued unattended cycles one gather pays. Absent, or any ceiling leaf left null, means unlimited; the interval defaults to 1000ms. |
 | `Moments` | map of [Presentation](#type-presentation) | `null` | Engine-wide default cues, keyed by moment id exactly like an action's own Moments (Cycle/Swing/Impact/Completion/Ready/Overdone, Refused and Refused:<Reason>, or a Step:/Cue: id); ids are written Is_Like_This and matched case-insensitively. An entry here sits UNDER every action's entry for the same id, per leaf: the action's authored leaves win and the leaves it omits fall through to this one, so a moment no action dressed still plays. The Refused entries are what a turned-away press answers with, and they resolve nearest-first per leaf: the action's Refused:<Reason>, the action's Refused, this map's Refused:<Reason>, then this map's Refused. An authored empty Sounds array means silence and is different from leaving the key out, which falls through. A refusal cue plays at once: a DelayMs on it, or on one of its Sounds, is read as zero. Under native Parent the map merges PER MOMENT ID. |
 | `Refusals` | [Refusals](#field-settingsasset-refusals) | `null` | How a turned-away press is answered when the same player repeats it: the repeat window inside which the same reason at the same block is answered by its sound alone. |
+| `Notices` | [Notices](#field-settingsasset-notices) | `null` | Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile worked with nobody there ran dry, a queue moved on with pieces waiting. The telling is the shared library's WorkNotice moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. On unless written. |
 
 <a id="field-settingsasset-summaryhud"></a>
 ### SettingsAsset.SummaryHud
@@ -2251,6 +2375,13 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `RepeatWindowMs` | `long` | `null` | Milliseconds inside which the same player pressing the same station again for the SAME reason is answered by the refusal cue's sound alone: no second notice stacks on the first, no second particle burst or camera shake, and no event for a listening mod. A different reason, or the same reason at another block, always gets the full answer. Null (the default) means 1500; 0 answers every press in full. |
+
+<a id="field-settingsasset-notices"></a>
+### SettingsAsset.Notices
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Enabled` | `boolean` | `null` | False: no station tells anyone when their work reaches a point, so nothing that answers a WorkNotice (a chime, a mark) ever goes off. True unless written. |
 
 <a id="type-protectlistasset"></a>
 ## ProtectListAsset

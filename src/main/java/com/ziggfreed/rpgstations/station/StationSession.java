@@ -222,6 +222,19 @@ final class StationSession {
     int cyclesDone;
 
     /**
+     * The cycle count carried in from the worker's last session at this station and action ({@code Work.Carry}), added
+     * to {@link #cyclesDone} wherever the cycle count is READ (the factor context's cycle index, the working-at
+     * answer), never to the session's own length, cap or summary. 0 when nothing carried.
+     */
+    int carriedCycles;
+
+    /**
+     * How far, in blocks, from the station a chest takes what this worker's bag cannot ({@code Work.Overflow}, read
+     * at engage); 0 for none, the ground at the station as ever.
+     */
+    int overflowReach;
+
+    /**
      * How many more cycles the resolved conversion's pile could feed the moment this session
      * engaged: the minimum, over its ingredients, of what was on hand divided by what one cycle
      * needs ({@code StationService#feedableCyclesFromInventory}/{@code #feedableCyclesFromCustody}).
@@ -423,6 +436,14 @@ final class StationSession {
     final Map<String, ItemStack> iterationConsumedUnique = new LinkedHashMap<>();
 
     /**
+     * The HEAP half of the custody refund ledger, keyed like {@link #iterationConsumedUnique}: the
+     * further real stacks of a heap ({@code Work.Heap}) a custody consume took, in pile order. An
+     * interrupted iteration puts each back onto its heap as itself, or hands each back as itself
+     * when the pile can no longer be resolved. Cleared by the same commit boundaries.
+     */
+    final Map<String, List<ItemStack>> iterationConsumedHeap = new LinkedHashMap<>();
+
+    /**
      * The HOOK half of the iteration ledger: each consume since the last commit boundary, as the
      * consumption the ONE input-consumed hook will report ({@link InputConsumption}, one per
      * consume batch, the real stacks with their sockets). Every consume body records here beside
@@ -432,6 +453,14 @@ final class StationSession {
      * the engine gave back.
      */
     final List<InputConsumption> iterationConsumedInputs = new ArrayList<>();
+
+    /**
+     * What the session's last committed iteration used up (every stack each committed consumption reported), held
+     * until a cycle's {@code rpgstations:input_refund} hands a share of it back, then spent. Session-scoped, never
+     * persisted; null for nothing waiting.
+     */
+    @Nullable
+    List<ConsumedInput> lastCommittedInputs;
 
     // Item ledger (for the future standalone summary HUD, leg 3): consumedItems covers both
     // the exact-ItemId route AND the ResourceTypeId ("any log" family) route (tallying the

@@ -28,6 +28,7 @@ import com.ziggfreed.common.asset.AssetStoreRegistrar;
 import com.ziggfreed.common.cast.WorldEvictors;
 import com.ziggfreed.common.loot.reward.RewardKinds;
 import com.ziggfreed.common.stats.condition.StationWork;
+import com.ziggfreed.common.world.gather.DropReceivers;
 import com.ziggfreed.rpgstations.api.RpgStationsApi;
 import com.ziggfreed.rpgstations.api.impl.FactorRegistryImpl;
 import com.ziggfreed.rpgstations.api.impl.FlairUnlockRegistryImpl;
@@ -305,6 +306,7 @@ public class RpgStationsPlugin extends JavaPlugin {
                 return;
             }
             var worldUuid = playerRef.getWorldUuid();
+            StationService.getInstance().intakeForget(uuid);
             try {
                 World world = worldUuid != null ? Universe.get().getWorld(worldUuid) : null;
                 if (world != null && world.isAlive()) {
@@ -801,11 +803,14 @@ public class RpgStationsPlugin extends JavaPlugin {
         // multi-station anchor discovery reads (StationBlockPlaceSystem); the break side (index
         // removal + ANCHOR_LOST) is handled by StationCustodyBreakSystem -> onCustodyBlockBroken.
         getEntityStoreRegistry().registerSystem(new StationBlockPlaceSystem());
+        // Work.Intake: a block a worker breaks hands its drops to their nearest loaded pile (the library's drop seam).
+        DropReceivers.register(StationService.INTAKE_RECEIVER_ID, StationService.getInstance().intakeReceiver());
     }
 
     @Override
     protected void shutdown() {
         StationService.getInstance().stopAll(StationService.StopReason.SERVER_STOP);
+        DropReceivers.unregister(StationService.INTAKE_RECEIVER_ID);
         ExtensionCatalog.getInstance().unregisterLootableRollSource();
         ExtensionCatalog.getInstance().unregisterRollPoolEntrySource();
         Log.info("RpgStations shutdown complete.");

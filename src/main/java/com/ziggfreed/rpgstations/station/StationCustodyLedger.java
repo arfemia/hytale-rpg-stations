@@ -1,6 +1,7 @@
 package com.ziggfreed.rpgstations.station;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import javax.annotation.Nonnull;
@@ -31,6 +32,23 @@ final class StationCustodyLedger {
             return counts;
         }
         return countsBesideUnique(counts, uniqueId(unique), uniqueQuantity(unique));
+    }
+
+    /**
+     * {@link #countsBesideUnique(Map, ItemStack)} over SEVERAL real stacks at once (a heap's pieces,
+     * each restored or reported as itself): every stack's own quantity is netted off its item id in
+     * turn. {@code counts} itself when {@code pieces} is empty.
+     */
+    @Nonnull
+    static Map<String, Integer> countsBesidePieces(@Nonnull Map<String, Integer> counts,
+            @Nonnull List<ItemStack> pieces) {
+        Map<String, Integer> rest = counts;
+        for (ItemStack piece : pieces) {
+            if (piece != null) {
+                rest = countsBesideUnique(rest, piece);
+            }
+        }
+        return rest;
     }
 
     /** The id-and-count core of {@link #countsBesideUnique(Map, ItemStack)}, pinned by the ledger test. */
