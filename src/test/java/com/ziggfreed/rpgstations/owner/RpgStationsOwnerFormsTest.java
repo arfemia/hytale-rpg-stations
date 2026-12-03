@@ -25,6 +25,7 @@ import com.google.gson.JsonParser;
 import com.hypixel.hytale.assetstore.AssetExtraInfo;
 import com.hypixel.hytale.codec.util.RawJsonReader;
 import com.ziggfreed.common.owner.OwnerLift;
+import com.ziggfreed.common.owner.OwnerLifts;
 import com.ziggfreed.rpgstations.asset.ExtensionAsset;
 
 /**
@@ -141,7 +142,7 @@ class RpgStationsOwnerFormsTest {
 
     @Test
     void aFormulaWordChangesItsBaseOrAWeightAndKeepsTheRest() {
-        OwnerLift lift = ExtensionOwnerLifts.formula("CarryWithinWords", "Work.Carry.Within");
+        OwnerLift lift = OwnerLifts.formula("CarryWithinWords", "Work.Carry.Within");
         OwnerLift.Entry entry = entry("""
                 { "Work": { "Carry": { "Within": { "Base": -60,
                     "Factors": [ { "Factor": "yourmod:technique", "Param": "Warm", "Weight": 120 } ], "Clamp": { "Min": 0 } } } } }
@@ -165,7 +166,7 @@ class RpgStationsOwnerFormsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> lift.lower("CarryWithinWords", List.of("Other=5"), entry), "a factor cannot be added");
         assertThrows(IllegalArgumentException.class,
-                () -> ExtensionOwnerLifts.formula("HeapMaxWords", "Work.Heap.Max")
+                () -> OwnerLifts.formula("HeapMaxWords", "Work.Heap.Max")
                         .lower("HeapMaxWords", List.of("Base=2"), entry), "a formula the extension lacks is not started");
     }
 

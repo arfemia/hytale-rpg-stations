@@ -11,6 +11,7 @@ import javax.annotation.Nonnull;
 import com.ziggfreed.common.owner.OwnerAssetFile;
 import com.ziggfreed.common.owner.OwnerFileBindings;
 import com.ziggfreed.common.owner.OwnerLift;
+import com.ziggfreed.common.owner.OwnerLifts;
 import com.ziggfreed.common.ui.owner.OwnerMenu;
 import com.ziggfreed.rpgstations.asset.ExtensionAsset;
 import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
@@ -28,7 +29,8 @@ import com.ziggfreed.rpgstations.station.SettingsCatalog;
  * <p>The extension file's word lifts ({@link ExtensionOwnerLifts}) give a form the lists an owner file takes whole:
  * {@value #CONTRIBUTION_WORDS} (a station action's per-cycle contribution rows, named by their {@code Param}), one
  * {@code ...LadderWords} path for each ladder of floors, {@value #PAGE_SHOW_WORDS} (a station page's finds-log counts)
- * and one path for each per-worker {@code Work} formula ({@link #WORK_FORMULA_WORDS}).
+ * and one path for each per-worker {@code Work} formula ({@link #WORK_FORMULA_WORDS}, CommonLib's
+ * {@link OwnerLifts#formula}).
  */
 public final class RpgStationsOwnerMenu {
 
@@ -76,7 +78,7 @@ public final class RpgStationsOwnerMenu {
 
     /**
      * The form paths of an extension's per-worker {@code Work} formulas, one {@code Base=<n>} word and one
-     * {@code <factor>=<weight>} word per term ({@link ExtensionOwnerLifts#formula}), each to the leaf beside it.
+     * {@code <factor>=<weight>} word per term ({@link OwnerLifts#formula}), each to the leaf beside it.
      */
     public static final Map<String, String> WORK_FORMULA_WORDS = Map.of(
             "CarryWithinWords", "Work.Carry.Within",
@@ -110,7 +112,7 @@ public final class RpgStationsOwnerMenu {
                 ExtensionOwnerLifts.ladder(WEAR_LADDER_WORDS, "Tool.Durability.Ladder.Floors"),
                 ExtensionOwnerLifts.ladder(SHARE_LADDER_WORDS, "Recipe.Fallback.CraftingShare.Ladder.Floors"),
                 ExtensionOwnerLifts.pageShow(PAGE_SHOW_WORDS)));
-        new TreeMap<>(WORK_FORMULA_WORDS).forEach((formPath, leaf) -> lifts.add(ExtensionOwnerLifts.formula(formPath, leaf)));
+        new TreeMap<>(WORK_FORMULA_WORDS).forEach((formPath, leaf) -> lifts.add(OwnerLifts.formula(formPath, leaf)));
         return List.copyOf(lifts);
     }
 
