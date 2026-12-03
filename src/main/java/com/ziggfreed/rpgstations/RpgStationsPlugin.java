@@ -57,6 +57,7 @@ import com.ziggfreed.rpgstations.station.ProtectListCatalog;
 import com.ziggfreed.rpgstations.station.ResourceAliasCatalog;
 import com.ziggfreed.rpgstations.station.RenamedStats;
 import com.ziggfreed.rpgstations.station.SettingsCatalog;
+import com.ziggfreed.rpgstations.station.StationTextArgs;
 import com.ziggfreed.rpgstations.station.StationBlockPlaceSystem;
 import com.ziggfreed.rpgstations.station.PatternCatalog;
 import com.ziggfreed.rpgstations.station.StationCatalog;
@@ -144,6 +145,7 @@ public class RpgStationsPlugin extends JavaPlugin {
         registerFlairAssetStore();
         registerFlairUnlockDefault();
         registerSettingsAssetStore();
+        StationTextArgs.register();
         registerProtectListAssetStore();
         registerResourceAliasAssetStore();
         registerAssetEditorDataSets();
