@@ -13,6 +13,11 @@ ui.station.no_action = You have nothing this station can work with.
 ui.station.custody.placed = You load your materials into the station.
 ui.station.custody.topped_up = You add more materials to the station.
 ui.station.custody.unattended = This station keeps working while you are away, as long as the area around it stays loaded.
+ui.station.intake.linked = This station is now linked to you: what you break that it can work goes straight into it from anywhere in this world, however far away. Load another station to move the link, or take everything out of this one to end it.
+ui.station.intake.link_waiting = Your linked station is too far away to be loaded, so what you break for it waits and goes in when that part of the world loads again.
+ui.station.intake.link_full = Your linked station already has as much waiting for it as it can hold, so the rest drops where you break it.
+ui.station.intake.link_gone = Your linked station is gone or empty, so the link has ended. Load a station again to link it.
+ui.station.intake.link_back = {0, number} {0, plural, one {item} other {items}} waiting for your linked station could not go in, so they came back to you.
 ui.station.retrieve.busy = You cannot take materials back while this station is being worked.
 ui.station.retrieve.done = You take your placed materials back.
 ui.station.retrieve.hint = Press [{key}] to retrieve materials
@@ -263,7 +268,7 @@ form.page.note.show = A page section that keeps a finds log lists the last few f
 form.page.page_show_words = Finds listed
 form.page.page_show_words.hint = One word for each number, a section name, a dot, Base or Weight, an equals sign and the number, separated by commas (Finds.Base=-5, Finds.Weight=15). Base is the count with none of that factor, Weight is what each point of it adds. A section cannot be added here, and the page never lists more than the server keeps.
 form.helps.title = Extension worker helps
-form.helps.desc = The helps a pack's extension gives a worker at its stations: a session that carries on, a chest that catches the overflow, loading from the bag, heaping pieces and a pile that takes a broken block's drops.
+form.helps.desc = The helps a pack's extension gives a worker at its stations: a session that carries on, a chest that catches the overflow, loading from the bag, heaping pieces, and a pile, near or linked, that takes a broken block's drops.
 form.helps.heading.words = Helps
 form.helps.note.words = Each help reads as words split by commas: Base, an equals sign and the number every worker gets, then one word for each factor the pack counts, its name, an equals sign and what each point of it adds. A help the pack does not give here stays empty, and a factor cannot be added.
 form.helps.carry_within_words = Carry the session (seconds)
@@ -278,6 +283,10 @@ form.helps.heap_quality_max_words = Heaped pieces (quality)
 form.helps.heap_quality_max_words.hint = The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap.
 form.helps.intake_within_words = Pile takes broken blocks' drops (blocks)
 form.helps.intake_within_words.hint = How many blocks from the worker a pile they loaded may stand to take the drops of a block they break, at most 64. 0 or less means none.
+form.helps.intake_link_words = Linked pile takes broken blocks' drops (1 is on)
+form.helps.intake_link_words.hint = Whether the last pile a worker loaded here by hand takes the drops of a block they break from anywhere in the same world, even while it is too far away to be loaded. 1 or more is on, 0 or less is off.
+form.helps.intake_waits_words = Items waiting for a linked pile
+form.helps.intake_waits_words.hint = How many items may wait for one worker's linked pile while it is too far away to be loaded, never more than the station holds. They go in when it loads, and what would go past this drops where the block broke. 0 or less means nothing waits.
 # --- end owner screens ---
 # --- field salvage page ---
 fieldsalvage.title = Field Salvage

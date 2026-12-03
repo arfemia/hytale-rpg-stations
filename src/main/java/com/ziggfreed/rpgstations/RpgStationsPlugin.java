@@ -64,6 +64,8 @@ import com.ziggfreed.rpgstations.station.StationCatalog;
 import com.ziggfreed.rpgstations.station.StationCustodyBreakSystem;
 import com.ziggfreed.rpgstations.station.StationDeathSystem;
 import com.ziggfreed.rpgstations.station.StationFindsComponent;
+import com.ziggfreed.rpgstations.station.StationIntakeQueue;
+import com.ziggfreed.rpgstations.station.StationLinkComponent;
 import com.ziggfreed.rpgstations.station.StationFrameSystem;
 import com.ziggfreed.rpgstations.station.StationInterruptDamageSystem;
 import com.ziggfreed.rpgstations.station.StationService;
@@ -278,6 +280,11 @@ public class RpgStationsPlugin extends JavaPlugin {
     private void registerStationFinds() {
         StationFindsComponent.register(getEntityStoreRegistry());
         StationFindsComponent.install(this);
+        // Work.Intake.Link: the worker's linked pile (saved with them) and the world's saved queue of what waits for
+        // a linked pile whose chunk is not loaded (a world resource with its own save file).
+        StationLinkComponent.register(getEntityStoreRegistry());
+        StationLinkComponent.install(this);
+        StationIntakeQueue.register(getEntityStoreRegistry());
     }
 
     /**

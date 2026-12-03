@@ -86,7 +86,9 @@ public final class RpgStationsOwnerMenu {
             "LoadAllQualityMaxWords", "Work.LoadAll.QualityMax",
             "HeapMaxWords", "Work.Heap.Max",
             "HeapQualityMaxWords", "Work.Heap.QualityMax",
-            "IntakeWithinWords", "Work.Intake.Within");
+            "IntakeWithinWords", "Work.Intake.Within",
+            "IntakeLinkWords", "Work.Intake.Link",
+            "IntakeWaitsWords", "Work.Intake.Waits");
 
     private static final OwnerAssetFile.Fold<RpgStationsSettingsAsset> SETTINGS_ASSETS = new OwnerAssetFile.Fold<>();
     private static final OwnerAssetFile.Fold<ExtensionAsset> EXTENSION_ASSETS = new OwnerAssetFile.Fold<>();

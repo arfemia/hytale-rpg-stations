@@ -13,11 +13,12 @@ import javax.annotation.Nullable;
 /**
  * What {@code Work.Intake} remembers per player so that a block break costs a player it cannot serve one map read: the
  * block keys of the piles they loaded at an action that authors an intake ({@link #remember}, bounded by
- * {@link #MAX_PILES}, oldest dropped first), and each such action's {@code Within} reading for them
- * ({@link #cachedWithin}, good for {@link #WITHIN_TTL_MS}, so a new pick or a talent reset shows within that long and
- * never stays stale). A pile that turns out empty, gone or someone else's is {@link #forget forgotten}; a player who
- * leaves is {@link #forgetPlayer dropped whole}. Memory only: nothing is saved, and a restart rebuilds it the next time
- * the player presses a station they loaded.
+ * {@link #MAX_PILES}, oldest dropped first), and each such action's per-worker readings for them ({@link #cachedWithin}
+ * by key: the action's {@code Within}, and its {@code Link} and {@code Waits} under their own keys; good for
+ * {@link #WITHIN_TTL_MS}, so a change in what the worker's factors read shows within that long and never stays stale). A pile that
+ * turns out empty, gone or someone else's is {@link #forget forgotten}, never one whose chunk is merely not loaded; a
+ * player who leaves is {@link #forgetPlayer dropped whole}. Memory only: nothing is saved, and a restart rebuilds it the
+ * next time the player presses a station they loaded (the linked pile is saved apart, {@link StationLinkComponent}).
  */
 final class StationIntakeMemo {
 

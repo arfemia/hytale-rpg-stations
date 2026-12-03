@@ -384,7 +384,7 @@ public final class StationAsset
                 .add()
                 .appendInherited(new KeyedCodec<>("Intake", Intake.CODEC, false),
                         (o, v) -> o.intake = v, o -> o.intake, (o, p) -> o.intake = p.intake)
-                .documentation("Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). Absent: a broken block drops where it stood.")
+                .documentation("Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). With Intake.Link the worker's linked pile here takes them first, from anywhere in the same world, loaded or not. Absent: a broken block drops where it stood.")
                 .add()
                 .build();
 
@@ -471,28 +471,59 @@ public final class StationAsset
         /**
          * The intake ({@code Work.Intake}): {@code Within}, a per-worker formula read at the break, is how many blocks
          * from the worker a loaded pile of theirs at this action may stand to take the drops of a block they break; 0
-         * or less, none.
+         * or less, none. {@code Link}, read for the loader when they load a pile by hand and for the breaker at the
+         * break, links the worker to the last pile they loaded here (saved with them) and sends what they break to it
+         * at any distance in the same world, loaded or not: an unloaded pile's share waits in the world's saved intake
+         * queue, at most {@code Waits} items a pile, until its chunk loads.
          */
         public static final class Intake {
             @Nullable protected FactorFormula within;
+            @Nullable protected FactorFormula link;
+            @Nullable protected FactorFormula waits;
 
             public static final BuilderCodec<Intake> CODEC = BuilderCodec.builder(Intake.class, Intake::new)
                     .appendInherited(new KeyedCodec<>("Within", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
                             (o, v) -> o.within = v, o -> o.within, (o, p) -> o.within = p.within)
                     .documentation("Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none.")
                     .add()
+                    .appendInherited(new KeyedCodec<>("Link", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.link = v, o -> o.link, (o, p) -> o.link = p.link)
+                    .documentation("Whether the worker's link reaches this action, a formula read for the worker (Base plus weighted Factors, held in its Clamp and rounded): 1 or more and the last pile they load here by hand becomes their linked pile, saved with them and told at the pile, and what they break that it takes goes into it from anywhere in the same world, before any pile Within reaches; a linked pile whose chunk is not loaded keeps it waiting in the world's saved intake queue until the chunk loads. Loading another such pile moves the link; a pile emptied, broken or taken over ends it. 0 or less: no link. Absent: none.")
+                    .add()
+                    .appendInherited(new KeyedCodec<>("Waits", FactorFormula.codec(AssetEditorDataSets.FACTORS), false),
+                            (o, v) -> o.waits = v, o -> o.waits, (o, p) -> o.waits = p.waits)
+                    .documentation("How many items may wait at most for one linked pile of this action while its chunk is not loaded, a formula read for the breaker at the break (Base plus weighted Factors, held in its Clamp and rounded), never past what the custody holds (Custody.MaxQuantity); what would go past it drops as a plain break's would. 0 or less: nothing waits, so a linked pile takes only while it is loaded. Absent: nothing waits.")
+                    .add()
                     .build();
 
             @Nonnull
             public static Intake of(@Nullable FactorFormula within) {
+                return of(within, null, null);
+            }
+
+            @Nonnull
+            public static Intake of(@Nullable FactorFormula within, @Nullable FactorFormula link,
+                    @Nullable FactorFormula waits) {
                 Intake i = new Intake();
                 i.within = within;
+                i.link = link;
+                i.waits = waits;
                 return i;
             }
 
             @Nullable
             public FactorFormula getWithin() {
                 return within == null || within.isEmpty() ? null : within;
+            }
+
+            @Nullable
+            public FactorFormula getLink() {
+                return link == null || link.isEmpty() ? null : link;
+            }
+
+            @Nullable
+            public FactorFormula getWaits() {
+                return waits == null || waits.isEmpty() ? null : waits;
             }
         }
 
