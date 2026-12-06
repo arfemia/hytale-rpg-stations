@@ -1,0 +1,8 @@
+{
+  "$Comment": "How far, in blocks, a player's field salvage page reaches for loose gear lying around them, on top of the gear in their bag (the page is opened by a kit item whose page is RpgFieldSalvage). Read as the page opens and as a piece is taken, held between none and 24. Any item's StatModifiers raise it like any stat, and so does an effect's RawStatModifiers. Base 0: only the bag. Min is a generous negative so a subtractive modifier never clamps.",
+  "InitialValue": 0.0,
+  "Min": -100.0,
+  "Max": 0.0,
+  "Shared": false,
+  "HideFromTooltip": false
+}

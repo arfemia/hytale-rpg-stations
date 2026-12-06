@@ -1,0 +1,14 @@
+title = Station readout
+hint = What the next ritual here can pay you, and what it has paid.
+no_piece = Put a piece on the station to read what it can pay you.
+nothing = This piece pays nothing you can read here.
+odds_sure = {0}: {1, number}
+odds_range = {0}: {1, number} to {2, number}
+odds_chance = {0}: up to {1, number}, {2, number}% of the time
+odds_rare = {0}: up to {1, number}, under 0.1% of the time
+odds_note = Read as you stand now with an empty hand. What you hold while you work counts on top.
+log_row = {1, number} {0}, {2, number}% odds
+log_row_plain = {1, number} {0}
+log_row_rare = {1, number} {0}, under 0.1% odds
+log_empty = Nothing found here yet. Your finds list here.
+hint_toast = Crouch and press with an empty hand to read this station.

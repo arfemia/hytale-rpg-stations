@@ -753,6 +753,24 @@ final class StationCustody {
             int custodyMaxQuantity,
             @Nonnull Predicate<Custody.ResolvedSocket> matches,
             @Nonnull Function<String, String[]> resourceTypesOf) {
+        return routePlacement(sockets, claim, player, heldItemId, heldCount, heldResourceTypeIds, custodyMaxQuantity,
+                matches, resourceTypesOf, StationCustodyHeap.Allowance.NONE, null);
+    }
+
+    /**
+     * {@link #routePlacement} for a placer who may heap ({@code Work.Heap}, {@code heap}): a single-item
+     * socket whose pile is full of its first piece still takes a further piece of the very same item, at or under the
+     * allowance's quality ceiling ({@code heldQuality}, the value {@code hytale:item_quality} reads), while the heap is
+     * short of its most ({@link StationCustodyHeap#room}). The heap's further pieces take no block room.
+     */
+    @Nonnull
+    static PlacementRoute routePlacement(@Nonnull List<Custody.ResolvedSocket> sockets,
+            @Nullable StationCustodyClaim claim, @Nonnull UUID player,
+            @Nullable String heldItemId, int heldCount, @Nullable String[] heldResourceTypeIds,
+            int custodyMaxQuantity,
+            @Nonnull Predicate<Custody.ResolvedSocket> matches,
+            @Nonnull Function<String, String[]> resourceTypesOf,
+            @Nonnull StationCustodyHeap.Allowance heap, @Nullable Double heldQuality) {
         PlacementDenial denial = null;
         int blockTotal = claim != null ? claim.totalQuantity() : 0;
         for (Custody.ResolvedSocket socket : sockets) {
@@ -777,12 +795,31 @@ final class StationCustody {
             int quantity = placeableQuantity(pileTotal, blockTotal, heldCount,
                     socket.maxQuantity(), custodyMaxQuantity, socket.placePerPress());
             if (quantity <= 0) {
+                if (claim != null && heapPieceFits(heap, claim, socket, pileItems, pileTotal, heldItemId, heldQuality)) {
+                    return new PlacementRoute(socket, 1, null);
+                }
                 denial = mostSpecific(denial, PlacementDenial.FULL);
                 continue;
             }
             return new PlacementRoute(socket, quantity, null);
         }
         return new PlacementRoute(null, 0, denial);
+    }
+
+    /**
+     * Does one further piece of {@code heldItemId} join the heap {@code claim}'s pile of {@code socket} already
+     * keeps (its first piece is the pile's real unique stack)? False for a placer who may not heap, a socket that holds
+     * more than one piece the classic way, or a pile with no real first piece.
+     */
+    static boolean heapPieceFits(@Nonnull StationCustodyHeap.Allowance heap, @Nonnull StationCustodyClaim claim,
+            @Nonnull Custody.ResolvedSocket socket, @Nullable Map<String, Integer> pileItems, int pileTotal,
+            @Nullable String heldItemId, @Nullable Double heldQuality) {
+        if (!heap.heaps() || socket.maxQuantity() != 1) {
+            return false;
+        }
+        ItemStack first = claim.uniqueStack(socket.id());
+        return StationCustodyHeap.room(heap, socket.maxQuantity(), first != null ? first.getItemId() : null,
+                pileItems, pileTotal, heldItemId, heldQuality) > 0;
     }
 
     /** The more specific of two denial reasons (enum order IS the precedence order). */

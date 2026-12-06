@@ -1,0 +1,52 @@
+// The station PAGE: the readout a worker opens at a station with a crouched press and an empty hand. A title, one
+// line of hint, then the sections an extension added to the action (RpgStationPage.java appends each section's
+// heading from RpgStationPageHead.ui and each of its lines from RpgStationPageLine.ui into the list below). The
+// odds and the finds log are lines of text, so one page shows any pack's sections.
+//
+// The page sits on CommonLib's band frame like the picker. Its box has a fixed height (the band's head and foot
+// reach 78 above and below it, so 540 plus 156 stays inside a 1080 screen); a longer list scrolls. It is wrapped
+// in the native $C.@PageOverlay with LayoutMode: Middle, which centers its child instead of stretching it.
+//
+// Document path and top-level ids are mod-namespaced (RpgStationPage.ui / #RpgStationPage*) so a co-installed mod's
+// page cannot clobber this one on the client's flat namespace. Every colour and size is CommonLib's.
+
+$C = "../Common.ui";
+$F = "../Common/ZigFrames.ui";
+$ZX = "../Common/ZigText.ui";
+
+$C.@PageOverlay {
+  LayoutMode: Middle;
+
+  Group #RpgStationPageRoot {
+    Anchor: (Width: 640, Height: 540);
+
+    $F.@ZigDecoratedFrame {
+      @CloseButton = true;
+      Anchor: (Width: 640);
+
+      #Content {
+        Label #RpgStationPageTitle {
+          Text: "";
+          Anchor: (Height: 30);
+          Style: (...$F.@ZigTitleLabelStyle, HorizontalAlignment: Center);
+        }
+
+        Label #RpgStationPageHint {
+          Text: "";
+          Anchor: (Top: 4, Height: 40);
+          Style: (...$ZX.@ZigBodyStyle, HorizontalAlignment: Center, Wrap: true, WrapMaxLines: 2);
+        }
+
+        // The sections, appended from RpgStationPage#build: a heading, then its lines. TopScrolling stacks them
+        // and scrolls once they outgrow the box; the right padding is the scrollbar's room.
+        Group #RpgStationPageList {
+          Anchor: (Top: 12);
+          FlexWeight: 1;
+          LayoutMode: TopScrolling;
+          ScrollbarStyle: $C.@DefaultScrollbarStyle;
+          Padding: (Right: 8);
+        }
+      }
+    }
+  }
+}

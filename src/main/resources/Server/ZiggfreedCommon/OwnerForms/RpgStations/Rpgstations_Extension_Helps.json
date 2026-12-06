@@ -1,0 +1,68 @@
+{
+  "$Comment": "RPG Stations' worker helps screen on the owner menu (/zigadmin): one row per station extension that writes Work, each opening the per-worker numbers of the helps it authors: how long a session's cycle count carries over (Carry), how near a chest catches what the bag cannot take (Overflow), the highest quality a crouched press loads from the bag (LoadAll), how many pieces one socket heaps and of what quality (Heap), how near a loaded pile takes the drops of a block the worker breaks (Intake Within), whether the last pile they loaded by hand takes them from anywhere in the world (Intake Link) and how many may wait for that pile while it is not loaded (Intake Waits). Each reads as words, Base and one word for each factor the pack counts (what opens it for a worker, named by its Param), so a number can change and a factor cannot be added; a help the extension does not author cannot be started here. Saved straight into extensions.json in the mod's data folder under the extension's id, beside the value the packs give it, and the next press or cycle uses it. Reset takes yours back out. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.helps.title",
+  "Description": "rpgstations.form.helps.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 170,
+  "File": "RpgStations/extensions.json",
+  "Entries": {
+    "Having": "Work"
+  },
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.helps.heading.words",
+      "Note": "rpgstations.form.helps.note.words",
+      "Fields": [
+        {
+          "Path": "CarryWithinWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.carry_within_words",
+          "Hint": "rpgstations.form.helps.carry_within_words.hint"
+        },
+        {
+          "Path": "OverflowWithinWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.overflow_within_words",
+          "Hint": "rpgstations.form.helps.overflow_within_words.hint"
+        },
+        {
+          "Path": "LoadAllQualityMaxWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.load_all_quality_max_words",
+          "Hint": "rpgstations.form.helps.load_all_quality_max_words.hint"
+        },
+        {
+          "Path": "HeapMaxWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.heap_max_words",
+          "Hint": "rpgstations.form.helps.heap_max_words.hint"
+        },
+        {
+          "Path": "HeapQualityMaxWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.heap_quality_max_words",
+          "Hint": "rpgstations.form.helps.heap_quality_max_words.hint"
+        },
+        {
+          "Path": "IntakeWithinWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.intake_within_words",
+          "Hint": "rpgstations.form.helps.intake_within_words.hint"
+        },
+        {
+          "Path": "IntakeLinkWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.intake_link_words",
+          "Hint": "rpgstations.form.helps.intake_link_words.hint"
+        },
+        {
+          "Path": "IntakeWaitsWords",
+          "Kind": "List",
+          "Label": "rpgstations.form.helps.intake_waits_words",
+          "Hint": "rpgstations.form.helps.intake_waits_words.hint"
+        }
+      ]
+    }
+  ]
+}

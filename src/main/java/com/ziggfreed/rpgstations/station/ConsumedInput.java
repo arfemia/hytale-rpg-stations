@@ -53,4 +53,24 @@ record ConsumedInput(@Nonnull ItemStack stack, @Nullable String socketId) {
         }
         return out;
     }
+
+    /**
+     * {@link #fromPile} for a drain that also took further real stacks of a heap ({@code heapTaken},
+     * {@code StationCustodyClaim#takeHeapDrained}): each of them is reported as itself, its share
+     * netted off the drained counts, and the rest of the drain reports through {@link #fromPile}, so
+     * every piece of the heap is reported once, as itself. Exactly {@link #fromPile} with none.
+     */
+    @Nonnull
+    static List<ConsumedInput> fromHeapPile(@Nonnull String socketId, @Nonnull Map<String, Integer> drained,
+            @Nullable ItemStack unique, @Nonnull List<ItemStack> heapTaken) {
+        if (heapTaken.isEmpty()) {
+            return fromPile(socketId, drained, unique);
+        }
+        List<ConsumedInput> out = new ArrayList<>(
+                fromPile(socketId, StationCustodyLedger.countsBesidePieces(drained, heapTaken), unique));
+        for (ItemStack piece : heapTaken) {
+            out.add(fromSocket(piece, socketId));
+        }
+        return out;
+    }
 }

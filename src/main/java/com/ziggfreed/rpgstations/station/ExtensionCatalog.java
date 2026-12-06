@@ -31,6 +31,7 @@ import com.ziggfreed.common.codec.Rotation;
 import com.ziggfreed.common.loot.stamp.RollPoolConfig;
 import com.ziggfreed.common.loot.stamp.StatRollEntry;
 import com.ziggfreed.rpgstations.asset.StationAsset;
+import com.ziggfreed.rpgstations.asset.StationPage;
 import com.ziggfreed.rpgstations.asset.StationStep;
 import com.ziggfreed.common.codec.Vec3;
 import com.ziggfreed.common.codec.Vec3i;
@@ -278,7 +279,38 @@ public final class ExtensionCatalog {
         return out;
     }
 
-    /** An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid PER LEAF. */
+    /**
+     * An action's station-page sections: every matching extension's {@code Page.Sections} in apply order, a section
+     * whose id (any case) an earlier one took skipped. Empty when no extension adds a page.
+     */
+    @Nonnull
+    public List<StationPage.Section> pageSectionsFor(@Nullable String stationId, @Nonnull String actionId) {
+        List<ExtensionAsset> exts = extensionsFor(ExtensionAsset.Target.ACTION, actionId, stationId);
+        if (exts.isEmpty()) {
+            return List.of();
+        }
+        List<StationPage.Section> out = new ArrayList<>();
+        Set<String> taken = new LinkedHashSet<>();
+        for (ExtensionAsset ext : exts) {
+            StationPage page = ext.getPage();
+            StationPage.Section[] sections = page == null ? null : page.getSections();
+            if (sections == null) {
+                continue;
+            }
+            for (StationPage.Section section : sections) {
+                if (section != null && !section.key().isEmpty() && taken.add(section.key())) {
+                    out.add(section);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * An action's effective {@code Work}: {@code base} with every matching extension's {@code Work.Unattended} overlaid
+     * PER LEAF and its other groups ({@code Carry}, {@code Overflow}, {@code LoadAll}, {@code Heap}, {@code Intake})
+     * each over the base's whole ({@link #overlayWork}).
+     */
     @Nullable
     public StationAsset.Work applyToActionWork(@Nullable String stationId, @Nonnull String actionId,
             @Nullable StationAsset.Work base) {
@@ -438,14 +470,46 @@ public final class ExtensionCatalog {
     }
 
     /**
-     * ONE per-leaf {@code Work} overlay (PURE) over {@code Unattended} alone: the loop's cadence and bounds are the
-     * base's whatever the overlay authors. A null overlay, or one authoring no Unattended, is the identity; a base
+     * ONE per-leaf {@code Work} overlay (PURE) over {@code Unattended}, {@code Carry}, {@code Overflow},
+     * {@code LoadAll}, {@code Heap} and {@code Intake} alone: the loop's cadence and bounds are the base's whatever the overlay authors; an authored
+     * {@code Carry}, {@code Overflow}, {@code LoadAll}, {@code Heap} or {@code Intake} replaces the base's whole. A null overlay, or one authoring no Unattended, is the identity; a base
      * with no Work at all takes a Work carrying the overlay's Unattended alone (every other leaf at its reader
      * default).
      */
     @Nullable
     static StationAsset.Work overlayWork(@Nullable StationAsset.Work base, @Nullable StationAsset.Work overlay) {
-        if (overlay == null || overlay.getUnattended() == null) {
+        if (overlay == null) {
+            return base;
+        }
+        // Carry (a per-worker count formula) replaces the base's whole when the overlay authors one.
+        StationAsset.Work out = overlayUnattended(base, overlay);
+        if (overlay.getCarry() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null)).copyWithCarry(overlay.getCarry());
+        }
+        if (overlay.getOverflow() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithOverflow(overlay.getOverflow());
+        }
+        if (overlay.getLoadAll() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithLoadAll(overlay.getLoadAll());
+        }
+        if (overlay.getHeap() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithHeap(overlay.getHeap());
+        }
+        if (overlay.getIntake() != null) {
+            out = (out != null ? out : StationAsset.Work.of(null, null, null, null))
+                    .copyWithIntake(overlay.getIntake());
+        }
+        return out;
+    }
+
+    /** The {@code Unattended} half of {@link #overlayWork}: per leaf, the identity when the overlay authors none. */
+    @Nullable
+    private static StationAsset.Work overlayUnattended(@Nullable StationAsset.Work base,
+            @Nonnull StationAsset.Work overlay) {
+        if (overlay.getUnattended() == null) {
             return base;
         }
         StationAsset.Work.Unattended baseU = base != null ? base.getUnattended() : null;
@@ -1442,6 +1506,9 @@ public final class ExtensionCatalog {
         }
         if (ext.getStepOverlays() != null && !ext.getStepOverlays().isEmpty()) {
             out.add(ExtensionAsset.PAYLOAD_STEP_OVERLAYS);
+        }
+        if (ext.getPage() != null) {
+            out.add(ExtensionAsset.PAYLOAD_PAGE);
         }
         return out;
     }

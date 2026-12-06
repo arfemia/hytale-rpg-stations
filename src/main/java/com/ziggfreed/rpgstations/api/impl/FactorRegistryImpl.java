@@ -117,7 +117,8 @@ public final class FactorRegistryImpl implements FactorRegistry {
      *       stats participates in loot/gate/cap formulas with zero bridge code. Adopted wholesale
      *       from the shared standard library, which reads the acting entity's own stat map.</li>
      *   <li>{@code hytale:item_quality} / {@code hytale:item_level} /
-     *       {@code hytale:item_durability_percent} / {@code hytale:item_stat} - the ITEM family,
+     *       {@code hytale:item_durability_percent} / {@code hytale:item_stat} / {@code hytale:item_match} -
+     *       the ITEM family,
      *       adopted wholesale the same way: they read the PIECE a session is working (the placed
      *       stack the api {@link FactorContext#item()} publishes into the shared item leaf, captured
      *       per program pass), never whatever the worker holds, so a payout table sizes itself from
@@ -133,6 +134,11 @@ public final class FactorRegistryImpl implements FactorRegistry {
     public void registerBuiltins() {
         register("rpgstations:session_seconds", OWNER, (ctx, param) -> (double) ctx.sessionSeconds());
         register("rpgstations:cycle_count", OWNER, (ctx, param) -> (double) ctx.cycleIndex());
+        // Both are claimed server-wide too, answering nothing away from a station pass (this vocabulary's own
+        // registration answers first at one), so a table's Requires naming one audits clean and still reads
+        // "cannot tell" in a quest's Claim.
+        core.claimSessionOnly("rpgstations:session_seconds", OWNER);
+        core.claimSessionOnly("rpgstations:cycle_count", OWNER);
         // socket_filled goes through the NULLABLE core seam for the same reason tool_power does:
         // a socket id this context carries no reading for (a typo, or a site that never resolved
         // sockets - a pattern-activation gate, a consumer-built context) must answer "cannot
@@ -159,6 +165,10 @@ public final class FactorRegistryImpl implements FactorRegistry {
         core.registerPortable(HytaleFactors.ITEM_LEVEL, OWNER);
         core.registerPortable(HytaleFactors.ITEM_DURABILITY_PERCENT, OWNER);
         core.registerPortable(HytaleFactors.ITEM_STAT, OWNER);
+        // item_match asks the same piece "is it this id, this pattern, or in this set" (an item tag, a block
+        // family); held_item asks the same of the tool in the worker's hand, so a roll can pay for one named tool.
+        core.registerPortable(HytaleFactors.ITEM_MATCH, OWNER);
+        core.registerPortable(HytaleFactors.HELD_ITEM, OWNER);
     }
 
     /**

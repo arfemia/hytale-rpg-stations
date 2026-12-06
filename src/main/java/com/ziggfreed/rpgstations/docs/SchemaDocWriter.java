@@ -39,6 +39,7 @@ import com.ziggfreed.rpgstations.asset.Presentation;
 import com.ziggfreed.rpgstations.asset.Puppet;
 import com.ziggfreed.rpgstations.asset.Requires;
 import com.ziggfreed.rpgstations.asset.ProtectListAsset;
+import com.ziggfreed.rpgstations.asset.ResourceAliasAsset;
 import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
 import com.ziggfreed.rpgstations.asset.StationAsset;
 import com.ziggfreed.rpgstations.asset.StationStep;
@@ -141,6 +142,7 @@ public final class SchemaDocWriter {
         register("ExtensionAsset", ExtensionAsset.CODEC);
         register("SettingsAsset", RpgStationsSettingsAsset.CODEC);
         register("ProtectListAsset", ProtectListAsset.CODEC);
+        register("ResourceAliasAsset", ResourceAliasAsset.CODEC);
     }
 
     private SchemaDocWriter() {

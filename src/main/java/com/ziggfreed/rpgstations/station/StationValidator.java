@@ -54,6 +54,8 @@ import com.ziggfreed.common.loot.stamp.StatRollEntry;
 import com.ziggfreed.common.match.ItemMatch;
 import com.ziggfreed.common.cast.ModelParticleService;
 import com.ziggfreed.common.cast.ParticleLifetimes;
+import com.ziggfreed.common.stats.MirroredStats;
+import com.ziggfreed.common.stats.gearset.GearSetValidator;
 import com.ziggfreed.common.validation.Finding;
 import com.ziggfreed.common.validation.Severity;
 import com.ziggfreed.common.validation.TextKeyAudit;
@@ -82,6 +84,7 @@ import com.ziggfreed.rpgstations.asset.ProtectListAsset;
 import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
 import com.ziggfreed.rpgstations.asset.Puppet;
 import com.ziggfreed.rpgstations.asset.StationAsset;
+import com.ziggfreed.rpgstations.asset.StationPage;
 import com.ziggfreed.rpgstations.asset.StationStep;
 import com.ziggfreed.rpgstations.asset.StructurePatternAsset;
 import com.ziggfreed.rpgstations.loot.StationLootEngine;
@@ -286,6 +289,7 @@ public final class StationValidator {
             // too, and a table an extension appends to is not thereby one a station rolls.
             out.addAll(validateExtensions(extensions, stations, actionAssets,
                     dropListKnown, factorKnown, lootableKnown, rollPoolKnown));
+            out.addAll(validatePages(extensions, TextKeyAudit.liveCatalogue(), factorKnown));
             noteExtensionBonusTables(extensions, lootableKnown, referencedLootables);
             // AFTER every walk that names a table, and BEFORE the drop-list probe, since a table's
             // own drop-list references join that probe through the same collector.
@@ -1656,6 +1660,67 @@ public final class StationValidator {
             }
         }
         return false;
+    }
+
+    /**
+     * {@code Page} coverage on the extensions: {@code PAGE_SECTION_NO_ID} (a section with no {@code Id}, which the page
+     * skips), {@code PAGE_SECTION_DUPLICATE_ID} (a second section of one extension on an {@code Id} already taken,
+     * which is skipped), {@code PAGE_SECTION_EMPTY} (neither {@code Odds} nor {@code Log}, so it would show a heading
+     * and nothing), {@code PAGE_TEXT_KEY_UNKNOWN} (a {@code TitleKey} or {@code NextFloor.LabelKey} no loaded
+     * language file answers, read as {@code rpgstations.<key>}) and {@code UNKNOWN_FACTOR} on a {@code NextFloor} or a
+     * {@code Requires} factor. Wired into the live full pass, beside {@link #validateExtensions}.
+     */
+    @Nonnull
+    public static List<Finding> validatePages(@Nonnull Collection<ExtensionAsset> extensions,
+            @Nonnull Predicate<String> langKeyKnown, @Nonnull Predicate<String> factorKnown) {
+        List<Finding> out = new ArrayList<>();
+        for (ExtensionAsset ext : extensions) {
+            StationPage page = ext == null ? null : ext.getPage();
+            StationPage.Section[] sections = page == null ? null : page.getSections();
+            if (sections == null) {
+                continue;
+            }
+            String extId = ext.getId() == null ? "(unnamed)" : ext.getId();
+            Set<String> seen = new HashSet<>();
+            for (int i = 0; i < sections.length; i++) {
+                StationPage.Section section = sections[i];
+                if (section == null) {
+                    continue;
+                }
+                String label = "Extension '" + extId + "' Page.Sections[" + i + "]";
+                if (section.key().isEmpty()) {
+                    out.add(Finding.warning(DOMAIN, "PAGE_SECTION_NO_ID",
+                            label + " has no Id, so the page skips it", extId));
+                } else if (!seen.add(section.key())) {
+                    out.add(Finding.warning(DOMAIN, "PAGE_SECTION_DUPLICATE_ID",
+                            label + " repeats the Id '" + section.getId() + "' of an earlier section, so it is skipped", extId));
+                }
+                if (section.getOdds() == null && section.getLog() == null) {
+                    out.add(Finding.warning(DOMAIN, "PAGE_SECTION_EMPTY",
+                            label + " authors neither Odds nor Log, so it shows nothing", extId));
+                }
+                checkPageKey(section.getTitleKey(), label + ".TitleKey", extId, langKeyKnown, out);
+                checkConditionFactors(section.getRequires() == null ? null : section.getRequires().getFactors(),
+                        label + ".Requires", extId, factorKnown, out);
+                StationPage.NextFloor next = section.getOdds() == null ? null : section.getOdds().getNextFloor();
+                if (next != null) {
+                    checkPageKey(next.getLabelKey(), label + ".Odds.NextFloor.LabelKey", extId, langKeyKnown, out);
+                    if (next.getFactor() != null && !next.getFactor().isBlank() && !factorKnown.test(next.getFactor())) {
+                        out.add(Finding.warning(DOMAIN, "UNKNOWN_FACTOR",
+                                label + ".Odds.NextFloor references unknown factor '" + next.getFactor() + "'", extId));
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private static void checkPageKey(@Nullable String key, @Nonnull String label, @Nonnull String extId,
+            @Nonnull Predicate<String> langKeyKnown, @Nonnull List<Finding> out) {
+        if (key != null && !key.isBlank() && !langKeyKnown.test("rpgstations." + key)) {
+            out.add(Finding.warning(DOMAIN, "PAGE_TEXT_KEY_UNKNOWN",
+                    label + " names 'rpgstations." + key + "', which no loaded language file answers", extId));
+        }
     }
 
     private static void checkExtensionPayload(boolean authored, @Nonnull String payloadKey,
@@ -3528,7 +3593,8 @@ public final class StationValidator {
                 ignored.add("Queue");
             }
             reportIgnoredOverlayLeaves(ignored, label + ".Work",
-                    "only Unattended overlays (scale the loop with Pace, post amounts through PerCycleContributions)",
+                    "only Unattended, Carry, Overflow, LoadAll, Heap and Intake overlay (scale the loop with Pace, post amounts "
+                            + "through PerCycleContributions)",
                     extId, out);
         }
     }
@@ -3742,6 +3808,10 @@ public final class StationValidator {
             double[] mins = new double[floors.length];
             for (int i2 = 0; i2 < floors.length; i2++) {
                 mins[i2] = floors[i2] != null ? floors[i2].effectiveMin() : Double.NaN;
+                if (floors[i2] != null) {
+                    checkConditionFactors(floors[i2].getConditions(), label + ".Floors[" + i2 + "].Conditions", id,
+                            factorKnown, out);
+                }
             }
             warnDuplicateMins(mins, label, id, out);
         }
@@ -5492,7 +5562,9 @@ public final class StationValidator {
      * A Stamp phase's own coverage (design 9.5, scope-2 3.8's {@code Budgets[]} reshape): no
      * {@code Reagents} (a free ritual - warn, not an error, some future station may genuinely want
      * that), a {@code Stats.Pool} reference to an unknown {@code RollPool}, each inline entry's
-     * {@code Points.Factors} through the shared {@link #checkFactorTerms} core, and each
+     * {@code Points.Factors} through the shared {@link #checkFactorTerms} core, each inline entry's
+     * stats against CommonLib's mirrored-stat claims ({@link #checkMirroredStats},
+     * {@code MIRRORED_STAT_ON_GEAR}), and each
      * {@code Caps.Budgets[]} entry: {@code STAMP_BUDGET_BAD_ROUTE} when neither/both of the
      * exactly-one-of {@code {Points}}/{@code {PointsPer,Factors}} routes are authored (see {@link StampSpec.Budget#hasExactlyOneRoute()}'s own javadoc), {@code
      * STAMP_NONPOSITIVE_BUDGET} for a non-positive value on whichever route IS authored,
@@ -5534,6 +5606,9 @@ public final class StationValidator {
                     checkFactorTerms(e.getPoints().getFactors(),
                             stepLabel + ".Stats.Entries[" + i + "].Points.Factors", id, factorKnown, out);
                 }
+                if (e != null) {
+                    checkMirroredStats(e, stepLabel + ".Stats.Entries[" + i + "]", id, out);
+                }
             }
         }
         StampSpec.Caps caps = stats.getCaps();
@@ -5570,6 +5645,31 @@ public final class StationValidator {
                     checkFactorTerms(b.getFactors(), bLabel + ".Factors", id, factorKnown, out);
                 }
             }
+        }
+    }
+
+    /**
+     * One {@code MIRRORED_STAT_ON_GEAR} WARNING per stat an inline stamp entry writes ({@code Stat}, then each
+     * {@code AlsoStats} id) that its owner claims through CommonLib's {@link MirroredStats}: a stat whose every
+     * reading takes a record the owner keeps, so the line a stamp writes onto the item does nothing. The message
+     * carries the owner's own reason ({@code Claim.why()}), and the code is CommonLib's gear set audit's token, so
+     * one filter covers a stamp entry and a gear set tier line. {@link MirroredStats#claimOf} is the one read of
+     * what is claimed, asked live: a stat nobody claims is no finding (a server whose mods claim nothing hears
+     * none), and a per-fold pass run before a later layer's claim stays quiet where the full pass names it.
+     */
+    private static void checkMirroredStats(@Nonnull StatRollEntry entry, @Nonnull String entryLabel,
+            @Nonnull String id, @Nonnull List<Finding> out) {
+        List<String> stats = entry.statIds();
+        for (int k = 0; k < stats.size(); k++) {
+            String stat = stats.get(k).trim();
+            MirroredStats.Claim mirrored = MirroredStats.claimOf(stat);
+            if (mirrored == null) {
+                continue;
+            }
+            String where = entryLabel + (k == 0 ? ".Stat" : ".AlsoStats");
+            out.add(Finding.warning(DOMAIN, GearSetValidator.MIRRORED_STAT_ON_GEAR, where + " stamps " + stat
+                    + ", which does nothing: " + mirrored.why() + ", so every reading of " + stat
+                    + " ignores gear. Drop it from the stamp", id));
         }
     }
 

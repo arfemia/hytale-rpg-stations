@@ -348,7 +348,8 @@ public class StationAssetCodecTest {
     @Test
     void work_carriesNoExclusiveLeaf() {
         assertEquals(java.util.Set.of("CycleMs", "MaxDurationMs", "MaxMoveMeters",
-                        "PerCycleContributions", "Idle", "Looping", "Queue", "Unattended"),
+                        "PerCycleContributions", "Idle", "Looping", "Queue", "Unattended", "Carry", "Overflow",
+                        "LoadAll", "Heap", "Intake"),
                 StationAsset.Work.CODEC.getEntries().keySet(),
                 "one worker per placed block is a Block property, not a Work one");
     }

@@ -4,7 +4,7 @@
 
 Place a station, load it and press F. Your character sits down and does the work in real time while you look around, and the results come out cycle by cycle. No menus. No instant crafting.
 
-It needs [Ziggfreed's CommonLib](https://www.curseforge.com/hytale/mods/ziggfreeds-commonlib) 2.3.0 or newer and a Hytale Update 7 (0.7.x) server. Nothing else.
+It needs [Ziggfreed's CommonLib](https://www.curseforge.com/hytale/mods/ziggfreeds-commonlib) 3.0.0 or newer and a Hytale Update 7 (0.7.x) server. Nothing else.
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/5NFdZsUxHZ) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/ziggfreed)
 
@@ -41,7 +41,7 @@ Craft the Disenchanting Table at a tier 2 Workbench from six Iron Ingots, four l
 
 The Greater Disenchanting Table works three pieces in a row and pays more. Make it at the Arcanist's Workbench from a Disenchanting Table, eight Thorium Ingots, twelve Spider Silk and twenty Essence of the Void. Cave spiders and Goblin Burners drop the silk.
 
-The tables only take gear, and no station takes a bag with something still in it.
+The tables only take gear, and no station takes a bag with something still in it. A station that turns you away says what you're missing.
 
 ### When you stop
 
@@ -49,7 +49,7 @@ Press F again, or walk away, and you get a summary of what you made and what you
 
 ### With MMO Skill Tree
 
-Install [MMO Skill Tree](https://www.curseforge.com/hytale/mods/mmo-skill-tree) and the [MMO Skill Stations Pack](https://www.curseforge.com/hytale/mods/mmo-skills-stations-pack) and every cycle pays skill XP.
+Install [MMO Skill Tree](https://www.curseforge.com/hytale/mods/mmo-skill-tree) 2.0 and the [MMO Skill Stations Pack](https://www.curseforge.com/hytale/mods/mmo-skills-stations-pack) and every cycle pays skill XP. Talents in the Crafting and Enchanting trees pay at the stations too.
 
 ## For Server Owners
 
@@ -61,11 +61,11 @@ Install [MMO Skill Tree](https://www.curseforge.com/hytale/mods/mmo-skill-tree) 
 
 Stations are ordinary content assets under `Server/RpgStations/`, so a pack can add new stations, change the shipped ones, or add to another pack's station without replacing its file. The engine also supports stations built from a shape of placed blocks, a stand-in performer that does the work for you, and rolling stats onto gear.
 
-A mod can turn finished cycles into its own rewards through events, with no dependency either way. MMO Skill Tree is the one that does today. The full authoring guide and schema reference are in the [GitHub repository](https://github.com/arfemia/hytale-rpg-stations).
+A mod can turn finished cycles into its own rewards through events, with no dependency either way. MMO Skill Tree is the one that does today. A bonus another mod counts only while you work at a station counts at every RPG Stations station. The full authoring guide and schema reference are in the [GitHub repository](https://github.com/arfemia/hytale-rpg-stations).
 
 ## Installation
 
-1. Drop Ziggfreed's CommonLib 2.3.0 (or newer) into your server's `Mods/` folder.
+1. Drop Ziggfreed's CommonLib 3.0.0 (or newer) into your server's `Mods/` folder.
 2. Drop the RPG Stations jar into the same folder.
 3. Restart the server.
 
@@ -76,5 +76,7 @@ A mod can turn finished cycles into its own rewards through events, with no depe
 - Questions or suggestions? Join the [Discord](https://discord.gg/5NFdZsUxHZ) or leave a comment.
 
 ---
+
+Made by Ziggfreed, by [Wintergreen Solutions LLC](https://wintergreen-solutions.com).
 
 _RPG Stations is not affiliated with Hypixel Studios or Hytale._

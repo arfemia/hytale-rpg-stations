@@ -1,0 +1,162 @@
+{
+  "$Comment": "RPG Stations' settings on the owner menu (/zigadmin): the engine switch, the ceilings on what may be live at once, the session summary panel, the refusal window, whether stations tell their workers about their work and the finds a station page keeps. Every setting shows the value in force and the value the packs give it, and is saved straight into settings.json in the mod's data folder under the settings entry. A box left empty uses the packs' value, and for a ceiling that means no limit. The engine-wide default cues (Moments) are sound and particle authoring and stay in the settings asset. Every word is a key of rpgstations.lang.",
+  "Title": "rpgstations.form.settings.title",
+  "Description": "rpgstations.form.settings.desc",
+  "Icon": "Weapon_Sword_Iron",
+  "Section": "rpgstations",
+  "Order": 100,
+  "File": "RpgStations/settings.json",
+  "Entry": "settings",
+  "Sections": [
+    {
+      "Heading": "rpgstations.form.settings.heading.engine",
+      "Fields": [
+        {
+          "Path": "Enabled",
+          "Kind": "Switch",
+          "Label": "rpgstations.form.settings.enabled",
+          "Hint": "rpgstations.form.settings.enabled.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.settings.heading.limits",
+      "Note": "rpgstations.form.settings.note.limits",
+      "Fields": [
+        {
+          "Path": "Limits.MaxSessionsPerWorld",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.limits_max_sessions_per_world",
+          "Hint": "rpgstations.form.settings.limits_max_sessions_per_world.hint",
+          "Min": 1,
+          "Max": 10000
+        },
+        {
+          "Path": "Limits.MaxPuppetsPerWorld",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.limits_max_puppets_per_world",
+          "Hint": "rpgstations.form.settings.limits_max_puppets_per_world.hint",
+          "Min": 1,
+          "Max": 10000
+        },
+        {
+          "Path": "Limits.MaxStashesPerSection",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.limits_max_stashes_per_section",
+          "Hint": "rpgstations.form.settings.limits_max_stashes_per_section.hint",
+          "Min": 1,
+          "Max": 10000
+        },
+        {
+          "Path": "Limits.UnattendedIntervalMs",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.limits_unattended_interval_ms",
+          "Hint": "rpgstations.form.settings.limits_unattended_interval_ms.hint",
+          "Min": 100,
+          "Max": 600000
+        },
+        {
+          "Path": "Limits.MaxUnattendedGatherCycles",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.limits_max_unattended_gather_cycles",
+          "Hint": "rpgstations.form.settings.limits_max_unattended_gather_cycles.hint",
+          "Min": 1,
+          "Max": 10000
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.settings.heading.hud",
+      "Note": "rpgstations.form.settings.note.hud",
+      "Fields": [
+        {
+          "Path": "SummaryHud.Enabled",
+          "Kind": "Switch",
+          "Label": "rpgstations.form.settings.summary_hud_enabled",
+          "Hint": "rpgstations.form.settings.summary_hud_enabled.hint"
+        },
+        {
+          "Path": "SummaryHud.Position",
+          "Kind": "Text",
+          "Label": "rpgstations.form.settings.summary_hud_position",
+          "Hint": "rpgstations.form.settings.summary_hud_position.hint"
+        },
+        {
+          "Path": "SummaryHud.OffsetX",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.summary_hud_offset_x",
+          "Hint": "rpgstations.form.settings.summary_hud_offset_x.hint",
+          "Min": -2000,
+          "Max": 2000
+        },
+        {
+          "Path": "SummaryHud.OffsetY",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.summary_hud_offset_y",
+          "Hint": "rpgstations.form.settings.summary_hud_offset_y.hint",
+          "Min": -2000,
+          "Max": 2000
+        },
+        {
+          "Path": "SummaryHud.TtlMs",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.summary_hud_ttl_ms",
+          "Hint": "rpgstations.form.settings.summary_hud_ttl_ms.hint",
+          "Min": 500,
+          "Max": 600000
+        },
+        {
+          "Path": "SummaryHud.MaxRows",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.summary_hud_max_rows",
+          "Hint": "rpgstations.form.settings.summary_hud_max_rows.hint",
+          "Min": 1,
+          "Max": 50
+        },
+        {
+          "Path": "SummaryHud.Color",
+          "Kind": "Text",
+          "Label": "rpgstations.form.settings.summary_hud_color",
+          "Hint": "rpgstations.form.settings.summary_hud_color.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.settings.heading.refusals",
+      "Fields": [
+        {
+          "Path": "Refusals.RepeatWindowMs",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.refusals_repeat_window_ms",
+          "Hint": "rpgstations.form.settings.refusals_repeat_window_ms.hint",
+          "Min": 0,
+          "Max": 60000
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.settings.heading.notices",
+      "Fields": [
+        {
+          "Path": "Notices.Enabled",
+          "Kind": "Switch",
+          "Label": "rpgstations.form.settings.notices_enabled",
+          "Hint": "rpgstations.form.settings.notices_enabled.hint"
+        }
+      ]
+    },
+    {
+      "Heading": "rpgstations.form.settings.heading.page",
+      "Fields": [
+        {
+          "Path": "Page.LogKeep",
+          "Kind": "Whole",
+          "Label": "rpgstations.form.settings.page_log_keep",
+          "Hint": "rpgstations.form.settings.page_log_keep.hint",
+          "Min": 1,
+          "Max": 200
+        }
+      ]
+    }
+  ]
+}

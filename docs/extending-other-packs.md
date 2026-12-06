@@ -28,7 +28,7 @@ directly - every mechanical payload key targets an ACTION instead:
 | Target | Payload keys it may carry |
 |---|---|
 | `{Station: "<id>"}` | `Actions` (NEW entries added to the station's ordered list; the base wins an Id collision, and an added action is selected only after every base action unless `ActionsAnchor` places it), `ActionsAnchor` (where those actions join the list: exactly one of `{After: "<actionId>"}`, `{Before: "<actionId>"}`, `{AtStart: true}`, `{AtEnd: true}`) |
-| `{Action: "<id>"}` | `PerCycleContributions`, `Bonus`, `ContributionScale`, `Pace`, `Conversions`, `Steps`, `Anchors` (new keys only), `Puppet`, `Custody`, and the per-worker overlays `Recipe`, `Tool`, `Work` and `StepOverlays` |
+| `{Action: "<id>"}` | `PerCycleContributions`, `Bonus`, `ContributionScale`, `Pace`, `Conversions`, `Steps`, `Anchors` (new keys only), `Puppet`, `Custody`, and the per-worker overlays `Recipe`, `Tool`, `Work` and `StepOverlays`, and the station `Page` |
 | `{Station: "<id>", Action: "<id>"}` | the same Action payload keys, applied only where THAT station resolves that action id |
 | `{Lootable: "<id>"}` | `Rolls` (appended) |
 | `{RollPool: "<id>"}` | `Entries` (appended) |
@@ -183,6 +183,33 @@ authors does nothing, and the content audit says so (`EXTENSION_OVERLAY_IGNORED`
 Author each setting opt-in: the gate passes, or the ladder reaches a floor, only for the worker it
 names. Everyone else, and a server where the factor is unknown, runs the action exactly as its own
 author wrote it.
+
+### The station page
+
+A station has a page a worker opens by crouching and pressing the station with an empty hand. It is empty until an
+extension adds sections to it (`Page.Sections`, on an Action target), and a worker who holds none of them gets the
+press as before. Each section is a heading (`TitleKey`, a key of `rpgstations.lang` in your own pack) and one or both of
+two groups, and is shown only to a worker its own `Requires` lets in, so a technique, a rank or a permission opens it
+with no code:
+
+| Group | What it shows |
+|---|---|
+| `Odds` | What the next cycle can pay THIS worker for the piece the next pass works (the queue's next filled socket under `Work.Queue`, else the first; with none, the page says to put one there). One line per item (`Items`, or every item the tables could pay): its least and most, and the chance it pays any at all. The tables are the ones the cycle rolls through the program's own rules (the beats the worker leaves out, the Bonus and each beat's `Roll`, the tables extensions add), and the numbers come from the same gates, chances, ladders and pool weights a roll reads. The worker is read as they would stand working at the station (a stat reads as `ziggfreedcommon:station_stat_now` for the station and the piece, so a share bound to working there counts when its session and piece knobs hold on the first cycle), with an empty hand: what they hold while working counts on top, and the page says so. A native drop list cannot be read ahead and shows nothing. Edge cases the log does not cover: a table that pays one item from both an `Expected` and a non-`Expected` roll inside one nested `Lootable` reward counts all of that item landed there as a find, and a `Lootable` reward inside an `Expected` roll logs its finds without odds. `NextFloor` adds the reading one factor must reach for the next step of a ladder in those tables that pays one of the section's `Items` (its `LabelKey` takes the number needed as `{0}` and the worker's own as `{1}`), under its own `Requires`. |
+| `Log` | The worker's last finds under the section's `Id`, newest first, each with the odds its pass held for it. `Show` is a formula (Base plus weighted Factors) for how many to list, never more than `Page.LogKeep` in the [settings](settings.md). Finds are written where the station pays them (an item a roll not marked `Expected` paid, plus what a `Lootable` reward inside such a roll landed from a table that pays it as a find) and kept with the player, so they survive a relog. Two stations that name the same section `Id` share one log. |
+
+```json
+{
+  "Target": { "Station": "Disenchanting_Table", "Action": "Disenchant" },
+  "Page": { "Sections": [
+    { "Id": "Essence_Odds", "TitleKey": "page.essence.title",
+      "Requires": { "Factors": [ { "Factor": "yourmod:technique", "Param": "Read_Table", "Min": 1 } ] },
+      "Odds": { "Items": [ "Ingredient_Life_Essence" ] } },
+    { "Id": "Finds", "TitleKey": "page.finds.title",
+      "Requires": { "Factors": [ { "Factor": "yourmod:technique", "Param": "Keep_Log", "Min": 1 } ] },
+      "Log": { "Show": { "Base": 10 } } }
+  ] }
+}
+```
 
 ### Apply order
 

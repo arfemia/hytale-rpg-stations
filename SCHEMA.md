@@ -30,6 +30,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 - [ExtensionAsset](#type-extensionasset)
 - [SettingsAsset](#type-settingsasset)
 - [ProtectListAsset](#type-protectlistasset)
+- [ResourceAliasAsset](#type-resourcealiasasset)
 
 <a id="type-stationasset"></a>
 ## StationAsset
@@ -136,6 +137,11 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Looping` | `boolean` | `null` | Does the program (implicit or authored Steps) re-run every CycleMs? Default true (the classic loop); false completes the whole session after one run (the ritual shape). |
 | `Queue` | `boolean` | `null` | Run the authored Steps program once per FILLED custody socket, in authored socket order, each run working that one socket's piece (it is the piece the factors read and the piece the Convert phase consumes) until every socket is empty. Default false. Meant for a Looping false ritual over several single-item sockets; a one-socket station is unaffected. |
 | `Unattended` | [Unattended](#field-actionasset-work-unattended) | `null` | Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it. |
+| `Carry` | [Carry](#field-actionasset-work-carry) | `null` | Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle. |
+| `Overflow` | [Overflow](#field-actionasset-work-overflow) | `null` | Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station. |
+| `LoadAll` | [LoadAll](#field-actionasset-work-loadall) | `null` | Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack. |
+| `Heap` | [Heap](#field-actionasset-work-heap) | `null` | Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece. |
+| `Intake` | [Intake](#field-actionasset-work-intake) | `null` | Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). With Intake.Link the worker's linked pile here takes them first, from anywhere in the same world, loaded or not. Absent: a broken block drops where it stood. |
 
 <a id="field-actionasset-anchors-item"></a>
 ### ActionAsset.Anchors[]
@@ -281,6 +287,44 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `MaxQuantity` | [FactorFormula](#type-factorformula) | `null` | How much input one load hands to unattended work, counted in input units: Base plus its weighted Factors, read of the LOADER as each load is placed, held in Clamp and rounded. Each load sets the allowance afresh, settling spends it, and once it is spent the pile waits for its next load (or works attended). The pile itself may hold more: what is over the allowance stays for the next load or a worker. Absent = the whole pile. |
 | `GatherMaxCycles` | [FactorFormula](#type-factorformula) | `null` | The most accrued cycles one gather pays out, read of the GATHERER: Base plus its weighted Factors, held in Clamp and rounded, never below one. MaxCycles still caps each settle; this replaces it at the gather end only, so whoever gathers can be paid for more (or fewer) of the cycles the pile worked. Absent = MaxCycles. |
 
+<a id="field-actionasset-work-carry"></a>
+#### ActionAsset.Work.Carry
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries. |
+
+<a id="field-actionasset-work-overflow"></a>
+#### ActionAsset.Work.Overflow
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none. |
+
+<a id="field-actionasset-work-loadall"></a>
+#### ActionAsset.Work.LoadAll
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none. |
+
+<a id="field-actionasset-work-heap"></a>
+#### ActionAsset.Work.Heap
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Max` | [FactorFormula](#type-factorformula) | `null` | How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap. |
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality. |
+
+<a id="field-actionasset-work-intake"></a>
+#### ActionAsset.Work.Intake
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
+| `Link` | [FactorFormula](#type-factorformula) | `null` | Whether the worker's link reaches this action, a formula read for the worker (Base plus weighted Factors, held in its Clamp and rounded): 1 or more and the last pile they load here by hand becomes their linked pile, saved with them and told at the pile, and what they break that it takes goes into it from anywhere in the same world, before any pile Within reaches; a linked pile whose chunk is not loaded keeps it waiting in the world's saved intake queue until the chunk loads. Loading another such pile moves the link; a pile emptied, broken or taken over ends it. 0 or less: no link. Absent: none. |
+| `Waits` | [FactorFormula](#type-factorformula) | `null` | How many items may wait at most for one linked pile of this action while its chunk is not loaded, a formula read for the breaker at the break (Base plus weighted Factors, held in its Clamp and rounded), never past what the custody holds (Custody.MaxQuantity); what would go past it drops as a plain break's would. 0 or less: nothing waits, so a linked pile takes only while it is loaded. Absent: nothing waits. |
+
 <a id="field-actionasset-contributionscale-floors-item"></a>
 #### ActionAsset.ContributionScale.Floors[]
 
@@ -288,6 +332,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-pace-ladder"></a>
 #### ActionAsset.Pace.Ladder
@@ -401,6 +446,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-worker-hold-mount"></a>
 ##### ActionAsset.Worker.Hold.Mount
@@ -424,6 +470,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-recipe-fallback-craftingshare-ladder"></a>
 ###### ActionAsset.Recipe.Fallback.CraftingShare.Ladder
@@ -440,6 +487,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-worker-hold-mount-entity"></a>
 ###### ActionAsset.Worker.Hold.Mount.Entity
@@ -457,6 +505,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actionasset-worker-hold-mount-entity-offset"></a>
 ###### ActionAsset.Worker.Hold.Mount.Entity.Offset
@@ -536,6 +585,11 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Looping` | `boolean` | `null` | Does the program (implicit or authored Steps) re-run every CycleMs? Default true (the classic loop); false completes the whole session after one run (the ritual shape). |
 | `Queue` | `boolean` | `null` | Run the authored Steps program once per FILLED custody socket, in authored socket order, each run working that one socket's piece (it is the piece the factors read and the piece the Convert phase consumes) until every socket is empty. Default false. Meant for a Looping false ritual over several single-item sockets; a one-socket station is unaffected. |
 | `Unattended` | [Unattended](#field-actiondef-work-unattended) | `null` | Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it. |
+| `Carry` | [Carry](#field-actiondef-work-carry) | `null` | Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle. |
+| `Overflow` | [Overflow](#field-actiondef-work-overflow) | `null` | Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station. |
+| `LoadAll` | [LoadAll](#field-actiondef-work-loadall) | `null` | Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack. |
+| `Heap` | [Heap](#field-actiondef-work-heap) | `null` | Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece. |
+| `Intake` | [Intake](#field-actiondef-work-intake) | `null` | Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). With Intake.Link the worker's linked pile here takes them first, from anywhere in the same world, loaded or not. Absent: a broken block drops where it stood. |
 
 <a id="field-actiondef-anchors-item"></a>
 ### ActionDef.Anchors[]
@@ -681,6 +735,44 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `MaxQuantity` | [FactorFormula](#type-factorformula) | `null` | How much input one load hands to unattended work, counted in input units: Base plus its weighted Factors, read of the LOADER as each load is placed, held in Clamp and rounded. Each load sets the allowance afresh, settling spends it, and once it is spent the pile waits for its next load (or works attended). The pile itself may hold more: what is over the allowance stays for the next load or a worker. Absent = the whole pile. |
 | `GatherMaxCycles` | [FactorFormula](#type-factorformula) | `null` | The most accrued cycles one gather pays out, read of the GATHERER: Base plus its weighted Factors, held in Clamp and rounded, never below one. MaxCycles still caps each settle; this replaces it at the gather end only, so whoever gathers can be paid for more (or fewer) of the cycles the pile worked. Absent = MaxCycles. |
 
+<a id="field-actiondef-work-carry"></a>
+#### ActionDef.Work.Carry
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries. |
+
+<a id="field-actiondef-work-overflow"></a>
+#### ActionDef.Work.Overflow
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none. |
+
+<a id="field-actiondef-work-loadall"></a>
+#### ActionDef.Work.LoadAll
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none. |
+
+<a id="field-actiondef-work-heap"></a>
+#### ActionDef.Work.Heap
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Max` | [FactorFormula](#type-factorformula) | `null` | How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap. |
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality. |
+
+<a id="field-actiondef-work-intake"></a>
+#### ActionDef.Work.Intake
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
+| `Link` | [FactorFormula](#type-factorformula) | `null` | Whether the worker's link reaches this action, a formula read for the worker (Base plus weighted Factors, held in its Clamp and rounded): 1 or more and the last pile they load here by hand becomes their linked pile, saved with them and told at the pile, and what they break that it takes goes into it from anywhere in the same world, before any pile Within reaches; a linked pile whose chunk is not loaded keeps it waiting in the world's saved intake queue until the chunk loads. Loading another such pile moves the link; a pile emptied, broken or taken over ends it. 0 or less: no link. Absent: none. |
+| `Waits` | [FactorFormula](#type-factorformula) | `null` | How many items may wait at most for one linked pile of this action while its chunk is not loaded, a formula read for the breaker at the break (Base plus weighted Factors, held in its Clamp and rounded), never past what the custody holds (Custody.MaxQuantity); what would go past it drops as a plain break's would. 0 or less: nothing waits, so a linked pile takes only while it is loaded. Absent: nothing waits. |
+
 <a id="field-actiondef-contributionscale-floors-item"></a>
 #### ActionDef.ContributionScale.Floors[]
 
@@ -688,6 +780,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-pace-ladder"></a>
 #### ActionDef.Pace.Ladder
@@ -801,6 +894,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-worker-hold-mount"></a>
 ##### ActionDef.Worker.Hold.Mount
@@ -824,6 +918,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-recipe-fallback-craftingshare-ladder"></a>
 ###### ActionDef.Recipe.Fallback.CraftingShare.Ladder
@@ -840,6 +935,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-worker-hold-mount-entity"></a>
 ###### ActionDef.Worker.Hold.Mount.Entity
@@ -857,6 +953,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-actiondef-worker-hold-mount-entity-offset"></a>
 ###### ActionDef.Worker.Hold.Mount.Entity.Offset
@@ -1091,6 +1188,9 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Cue` | `string` | `null` | An opaque celebration id the granting site plays (a sound, a toast). With no Grants beside it, it always plays on the hit; with Grants beside it, only once they actually produced something. |
 | `Expected` | `boolean` | `null` | True when what this roll hands over is the moment's EXPECTED payout, a wage or a return the player is owed, rather than a find: a granting site that tells the two apart shows an expected item as ordinary output and a find as a windfall. It changes nothing about what the roll pays or when; a Chance or a Ladder still applies. Default false, so every roll reads as a find unless it says otherwise. |
 | `HideInPreview` | `boolean` | `null` | True keeps this roll, its ladder included, out of the list a table shows of what it pays (hovering a reward that pays the table): the list ends with one line saying a few more rare finds are left unsaid. It changes nothing about what the roll pays or when. Default false. |
+| `Pity` | [Pity](#field-roll-pity) | `null` | Bad-luck protection: each Claim a player is paid from this roll's table without the roll firing raises its Chance by Step for that player, up to Max, and the count starts over once it fires. Counted per player per Id, so several tables may share one count. Only a payout written as a Claim reads or counts it; a world drop or a bonus row rolls the plain Chance, and a table's preview shows the plain odds. Omit for a roll whose odds never grow. |
+| `NameKey` | `string` | `null` | The localization key of what this roll hands over, in words, such as "a gem": wherever a table's pays are listed by name (hovering a reward that pays the table, a dungeon tier's card and its tooltip) the roll reads as this, its ladder included, in place of its grants one by one, so a native drop list, which names nothing on its own, reads as what it is. It changes nothing about what the roll pays or when. Unauthored, each grant reads as itself. |
+| `Enabled` | `boolean` | `null` | False takes this roll out of its table: it never fires, pays nothing and shows in no preview. A server owner switches a roll off from the Loot Table Rolls screen without touching its other leaves. Default true. |
 
 <a id="field-roll-ladder"></a>
 ### Roll.Ladder
@@ -1099,6 +1199,15 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Factors` | array of [FactorTerm](#type-factorterm) | `null` | The readings summed into the ladder value before the floor lookup. One entry is the common case; several let a tier be earned from more than one source. Omit for a value of 0, which still reaches a Min 0 floor. |
 | `Floors` | array of [Floor](#field-roll-ladder-floors-item) | `null` | The tiers. The HIGHEST floor whose Min the summed value reaches pays out, and only that one - floors are not cumulative. |
+
+<a id="field-roll-pity"></a>
+### Roll.Pity
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Id` | `string` | `null` | The count this roll's misses go to, kept per player and matched in any case (Is_Like_This). Rolls in several tables naming one Id share one count, and any of them firing starts it over. Blank turns the group off. |
+| `Step` | `double` | `null` | Percent points the chance grows by for each Claim paid without this roll firing (0.5 is half a percent a miss). 0 or less never grows. |
+| `Max` | `double` | `null` | The chance, in percent, the growth stops at. It never lowers a chance already above it. Unwritten grows up to 100. |
 
 <a id="field-roll-ladder-floors-item"></a>
 #### Roll.Ladder.Floors[]
@@ -1537,6 +1646,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | Key | Type | Default | Documentation |
 |---|---|---|---|
 | `Stat` | `string` | `null` | Which stat this entry awards points in. Opaque to the roll engine; whatever writes the stamp on this server decides what it does. |
+| `AlsoStats` | array of `string` | `null` | More stats the same rolled points land on, one line each, for stats that count as one outcome. Omit for Stat alone. Each line counts toward the budget. |
 | `Points` | [Points](#field-statrollentry-points) | `null` | How many points a hit on this entry is worth. Omit for 1. |
 | `Weight` | `double` | `null` | How likely this entry is relative to its siblings. Omit for 1; set 0 to park an entry so it is never drawn without deleting it. |
 | `Always` | `boolean` | `null` | When true this entry lands EVERY time, outside the lottery: it costs no pick and its Weight is ignored. Author it for the baseline every stamp should carry. |
@@ -1598,6 +1708,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `StampName` | `string` | `null` | A full translation key renaming anything stamped from this pool, handed the item's own name as an {item} argument. Omit to keep the item's own name. A stamp may override this with its own Name. |
 | `Quality` | `string` | `null` | An ItemQuality asset id giving anything stamped from this pool that rarity. Omit to leave the item's rarity alone. A stamp may override this with its own Quality. |
 | `Entries` | array of [StatRollEntry](#type-statrollentry) | `null` | The candidate outcomes this pool offers. Authoring this in a file with a Parent REPLACES the parent's entries entirely rather than adding to them. |
+| `EntrySource` | `string` | `null` | The name of an entry source a running mod registers, which adds outcomes for each roll from what is being stamped and who is stamping it (a weapon's own skill, say). They are drawn together with Entries. Omit it, or name a source no running mod registers, and the pool rolls its Entries alone. |
 
 <a id="type-lootableasset"></a>
 ## LootableAsset
@@ -1609,7 +1720,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Rolls` | array of [Roll](#type-roll) | `null` | The rolls this table contributes. Authoring this in a file with a Parent REPLACES the parent's rolls entirely rather than adding to them. |
 | `Pool` | [LootPool](#field-lootableasset-pool) | `null` | A bag of competing outcomes, of which only as many as the pool's own Rolls formula works out to are drawn. Use it for the part of a payout that varies; use the Rolls list above for the part everybody gets. |
 | `ContributesTo` | `string` | `null` | Another table's id to fold this file's rolls and pool entries INTO, on top of what that table already has. The way to enrich a table shipped by someone else without owning its file. How many picks the merged pool makes stays the target's decision. |
-| `Requires` | [GateSpec](#field-lootableasset-requires) | `null` | What a player must meet for this file to pay or apply, in the Requires shape quests use (Factors, Permission, Quests, Custom, AllOf, AnyOf, Not), every condition read. A plain { "Factor": "hytale:mod_installed", "Param": "Group:Name", "Min": 1 } keeps the file out entirely where that mod is not installed; the rest is asked of the player each time. Write Min 1 on a presence check: a condition with no bound is met by a missing mod too. |
+| `Requires` | [GateSpec](#field-lootableasset-requires) | `null` | What a player must meet for this file to pay or apply, in the Requires shape quests use (Factors, Permission, Quests, Custom, AllOf, AnyOf, Not), every condition read. A plain { "Factor": "hytale:mod_installed", "Param": "Group:Name", "Min": 1 } keeps the file out entirely where that mod is not installed, and one with "Max": 0 keeps it out where that mod IS installed (a stand-in for servers without it); the rest is asked of the player each time. Write Min 1 on a presence check: a condition with no bound is met by a missing mod too. |
 | `Text` | [ContentTextAsset](#field-lootableasset-text) | `null` | What a reward paying this table reads as, where a payout is shown before it pays. TitleKey names the table: the reward's line reads it, and hovering its picture shows it first. FlavorKey is one line the hover shows under the name. Leave TitleKey out and the table is named by its id made readable (Forest_Finds reads Forest Finds). Read from the table's own file only, never from a file that contributes to it. |
 | `ListContents` | `boolean` | `null` | Whether hovering a reward that pays this table lists what the table pays, contributions included: what always comes, then each chance with its percent, then what only sometimes comes. Default true; false keeps the hover to the name and the flavor line. |
 | `PlainBundle` | `boolean` | `null` | When true, a reward paying this table reads as the generic Loot Bundle, with the bundle picture's own tooltip, as every table did before tables named themselves: no name of its own and no hover list. Text and ListContents are then not read. Default false. |
@@ -1805,8 +1916,9 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Entries` | array of [StatRollEntry](#type-statrollentry) | `null` | Appended StatRollEntry entries (RollPool target). |
 | `Recipe` | [Recipe](#field-extensionasset-recipe) | `null` | Recipe overlay (Action target), merged PER LEAF: Batch, every Yield leaf, and the Fallback routes' CraftingShare and EssenceOnly leaves. An authored leaf wins and an omitted one keeps the action's own. The recipe's rows stay the action's: append rows through Conversions, and Conversions, FromCrafting, Doneness and Fallback.Input authored here are ignored (the validator says so). |
 | `Tool` | [Tool](#field-extensionasset-tool) | `null` | Tool overlay (Action target), merged PER LEAF over Durability alone (its drains, its start gate and its Ladder): which tool the action takes stays the action's, so Tags, Gather and Ids authored here are ignored (the validator says so). |
-| `Work` | [Work](#field-extensionasset-work) | `null` | Work overlay (Action target), merged PER LEAF over Unattended alone, so a pack can let an action it does not own keep working while nobody is there, or retune how it does. The loop's own cadence stays the action's (scale it with Pace), so every other Work leaf authored here is ignored (the validator says so). |
+| `Work` | [Work](#field-extensionasset-work) | `null` | Work overlay (Action target), merged PER LEAF over Unattended, and taking an authored Carry, Overflow, LoadAll, Heap or Intake whole over the action's, so a pack can let an action it does not own keep working while nobody is there, carry a worker's count across a short break, send overflow to nearby chests, load a whole bag in one press, keep several pieces of one item in a socket or take a broken block's drops into a nearby or linked pile, or retune how it does. The loop's own cadence stays the action's (scale it with Pace), so every other Work leaf authored here is ignored (the validator says so). |
 | `StepOverlays` | map of [StepOverlay](#field-extensionasset-stepoverlays-item) | `null` | Per-beat overlays (Action target), keyed by a step Id of the program the action runs (its own beats and every inserted one, matched case-insensitively): each entry's authored leaves replace that beat's own. A key naming no beat is ignored (EXTENSION_ANCHOR_MISSING). |
+| `Page` | [StationPage](#field-extensionasset-page) | `null` | Sections added to the action's station page (Action target), appended in apply order: the readout a worker opens at the station with an empty hand and a crouched press, each section shown only to a worker its own Requires lets in. A section whose Id an earlier one took is skipped. |
 
 <a id="field-extensionasset-target"></a>
 ### ExtensionAsset.Target
@@ -1918,6 +2030,11 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Looping` | `boolean` | `null` | Does the program (implicit or authored Steps) re-run every CycleMs? Default true (the classic loop); false completes the whole session after one run (the ritual shape). |
 | `Queue` | `boolean` | `null` | Run the authored Steps program once per FILLED custody socket, in authored socket order, each run working that one socket's piece (it is the piece the factors read and the piece the Convert phase consumes) until every socket is empty. Default false. Meant for a Looping false ritual over several single-item sockets; a one-socket station is unaffected. |
 | `Unattended` | [Unattended](#field-extensionasset-work-unattended) | `null` | Opt-in unattended processing over placed custody: authoring this group at all turns it on (absent = attended-only). While nobody works the station, its recipe conversions keep settling against the placed piles on world game time - the transform happens immediately, and the loot rolls and contribution posts it would have earned accrue on the output pile and pay out to whoever gathers it. |
+| `Carry` | [Carry](#field-extensionasset-work-carry) | `null` | Opt-in carry of the work's count across a short break: a session a worker starts at this station and action within Carry.Within seconds of their last one there ending starts its cycle count where that one stopped, so whatever reads the cycle count (rpgstations:cycle_count, a ZigWorkingAt CyclesMin) carries on. The session's own length, cap and summary still count from zero. Absent: every session counts from its first cycle. |
+| `Overflow` | [Overflow](#field-extensionasset-work-overflow) | `null` | Opt-in overflow chests: while a worker's session runs, whatever a pass cannot fit in their bag (output, a find, a returned piece) first goes into the chests within Overflow.Within blocks of the station, nearest first, and only what those cannot take drops at the station as ever. Absent: the ground at the station. |
+| `LoadAll` | [LoadAll](#field-extensionasset-work-loadall) | `null` | Opt-in load-all press: a crouched press that places a piece goes on placing every further piece from the presser's bag that a socket accepts, one press each as a plain press would, while the custody has room, taking only pieces of a quality value at or under LoadAll.QualityMax. Absent: a press places one stack. |
+| `Heap` | [Heap](#field-extensionasset-work-heap) | `null` | Opt-in heap: a worker whose Heap.Max reads two or more may keep several pieces of ONE item in a single-item socket, each as its own real stack (wear and stamps travel with it), and one Convert beat then converts every piece of the heap at once, one conversion per piece with their returns added together. A piece beyond the first must be the very item already there and at or under Heap.QualityMax. Absent: a single-item socket holds one piece. |
+| `Intake` | [Intake](#field-extensionasset-work-intake) | `null` | Opt-in intake: a block a worker breaks anywhere within Intake.Within blocks of one of their own loaded piles at this action, whose drops the pile takes, hands those drops into the nearest such pile that has room instead of dropping them (what the pile cannot take drops as ever). With Intake.Link the worker's linked pile here takes them first, from anywhere in the same world, loaded or not. Absent: a broken block drops where it stood. |
 
 <a id="field-extensionasset-stepoverlays-item"></a>
 ### ExtensionAsset.StepOverlays[]
@@ -1926,6 +2043,13 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `SkipWhen` | [Requires](#type-requires) | `null` | Replaces the beat's own SkipWhen: a gate asked of the worker as the beat begins, the beat skipped whole when it passes and run as authored when it fails or cannot be answered. |
 
+<a id="field-extensionasset-page"></a>
+### ExtensionAsset.Page
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Sections` | array of [Section](#field-extensionasset-page-sections-item) | `null` | The page's sections, in the order they show. Extensions appended later add theirs after; a section whose Id an earlier one already took is skipped. A section a worker's own Requires refuses is not shown, and a page with no section shown opens nothing. |
+
 <a id="field-extensionasset-contributionscale-floors-item"></a>
 #### ExtensionAsset.ContributionScale.Floors[]
 
@@ -1933,6 +2057,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-pace-ladder"></a>
 #### ExtensionAsset.Pace.Ladder
@@ -2077,6 +2202,55 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `MaxQuantity` | [FactorFormula](#type-factorformula) | `null` | How much input one load hands to unattended work, counted in input units: Base plus its weighted Factors, read of the LOADER as each load is placed, held in Clamp and rounded. Each load sets the allowance afresh, settling spends it, and once it is spent the pile waits for its next load (or works attended). The pile itself may hold more: what is over the allowance stays for the next load or a worker. Absent = the whole pile. |
 | `GatherMaxCycles` | [FactorFormula](#type-factorformula) | `null` | The most accrued cycles one gather pays out, read of the GATHERER: Base plus its weighted Factors, held in Clamp and rounded, never below one. MaxCycles still caps each settle; this replaces it at the gather end only, so whoever gathers can be paid for more (or fewer) of the cycles the pile worked. Absent = MaxCycles. |
 
+<a id="field-extensionasset-work-carry"></a>
+#### ExtensionAsset.Work.Carry
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Seconds after the worker's last session here ended that a new one still carries its cycle count, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less carries nothing. Absent: nothing carries. |
+
+<a id="field-extensionasset-work-overflow"></a>
+#### ExtensionAsset.Work.Overflow
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the station, in each axis, that a chest may stand to take the overflow, a formula read for the worker at engage (Base plus weighted Factors, held in its Clamp and rounded); 0 or less takes none. Absent: none. |
+
+<a id="field-extensionasset-work-loadall"></a>
+#### ExtensionAsset.Work.LoadAll
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece a crouched press loads may carry, a formula read for the presser (Base plus weighted Factors, held in its Clamp and rounded); 0 or less loads nothing more. Absent: none. |
+
+<a id="field-extensionasset-work-heap"></a>
+#### ExtensionAsset.Work.Heap
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Max` | [FactorFormula](#type-factorformula) | `null` | How many pieces of one item a single-item socket holds at most for the worker, the first included, a formula read at each press (Base plus weighted Factors, held in its Clamp and rounded); 1 or less heaps nothing. Absent: no heap. |
+| `QualityMax` | [FactorFormula](#type-factorformula) | `null` | The highest quality value (Common 1, Uncommon 2, Rare 3) a further piece may carry to join a heap, a formula read for the worker at the press (Base plus weighted Factors, held in its Clamp and rounded). A piece whose quality cannot be read never joins. Absent: any quality. |
+
+<a id="field-extensionasset-work-intake"></a>
+#### ExtensionAsset.Work.Intake
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Within` | [FactorFormula](#type-factorformula) | `null` | Blocks from the worker that a loaded pile of theirs at this action may stand to take the drops of a block they break, a formula read for the worker at the break (Base plus weighted Factors, held in its Clamp and rounded, at most 64); 0 or less takes none. Absent: none. |
+| `Link` | [FactorFormula](#type-factorformula) | `null` | Whether the worker's link reaches this action, a formula read for the worker (Base plus weighted Factors, held in its Clamp and rounded): 1 or more and the last pile they load here by hand becomes their linked pile, saved with them and told at the pile, and what they break that it takes goes into it from anywhere in the same world, before any pile Within reaches; a linked pile whose chunk is not loaded keeps it waiting in the world's saved intake queue until the chunk loads. Loading another such pile moves the link; a pile emptied, broken or taken over ends it. 0 or less: no link. Absent: none. |
+| `Waits` | [FactorFormula](#type-factorformula) | `null` | How many items may wait at most for one linked pile of this action while its chunk is not loaded, a formula read for the breaker at the break (Base plus weighted Factors, held in its Clamp and rounded), never past what the custody holds (Custody.MaxQuantity); what would go past it drops as a plain break's would. 0 or less: nothing waits, so a linked pile takes only while it is loaded. Absent: nothing waits. |
+
+<a id="field-extensionasset-page-sections-item"></a>
+#### ExtensionAsset.Page.Sections[]
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Id` | `string` | `null` | The section's id, written Is_Like_This and matched without regard to case. A Log section keeps its worker's finds under this id, so two stations that name the same Id share one log, and the id stays the same once players hold finds under it. |
+| `TitleKey` | `string` | `null` | The section's heading, a key of rpgstations.lang without the rpgstations. prefix, shipped by the pack that authors the section. Absent: no heading. |
+| `Requires` | [Requires](#type-requires) | `null` | Who sees this section: the shared Requires block (a technique's rank on a worker's record, a permission), asked of the worker who opens the page. Absent: every worker. |
+| `Odds` | [Odds](#field-extensionasset-page-sections-item-odds) | `null` | Shows what the next pass of the action's tables can pay this worker for the piece on the station. |
+| `Log` | [Log](#field-extensionasset-page-sections-item-log) | `null` | Shows, and keeps, this worker's last finds under this section's Id. |
+
 <a id="field-extensionasset-pace-ladder-floors-item"></a>
 ##### ExtensionAsset.Pace.Ladder.Floors[]
 
@@ -2084,6 +2258,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-recipe-conversions-item-doneness"></a>
 ##### ExtensionAsset.Recipe.Conversions[].Doneness
@@ -2146,6 +2321,22 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Factors` | array of [FactorTerm](#type-factorterm) | `null` | Weighted factor references SUMMED to the ladder value before the floor lookup; a single-factor ladder is a one-element array, and an empty one resolves to 0. |
 | `Floors` | array of [Floor](#field-extensionasset-tool-durability-ladder-floors-item) | `null` | The multiplier floors; the HIGHEST floor whose Min is reached supplies the multiplier. Empty, or none reached, = the neutral 1.0. |
 
+<a id="field-extensionasset-page-sections-item-odds"></a>
+##### ExtensionAsset.Page.Sections[].Odds
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Items` | array of `string` | `null` | The item ids to show a line for, in this order. A line shows what the next pass can pay of that item (its least and most, and the chance it pays any at all). An item the tables cannot pay for this worker and piece shows no line. Absent: a line for every item the tables could pay. |
+| `Trigger` | `string` | `null` | The trigger of the pass to read, Cycle (every cycle) or Completion (once, at the end). Absent: Cycle, the pass that also draws the tables' pools. |
+| `NextFloor` | [NextFloor](#field-extensionasset-page-sections-item-odds-nextfloor) | `null` | Adds a line telling what the worker's reading of one factor must reach for the next step of a ladder in the tables to pay. |
+
+<a id="field-extensionasset-page-sections-item-log"></a>
+##### ExtensionAsset.Page.Sections[].Log
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Show` | [FactorFormula](#type-factorformula) | `null` | How many of the worker's last finds the page lists, a formula read for the worker (Base plus weighted Factors, held in its Clamp and rounded). Never more than the server keeps (Page.LogKeep in the settings). Absent: every find the server keeps. |
+
 <a id="field-extensionasset-recipe-fallback-craftingshare-ladder"></a>
 ###### ExtensionAsset.Recipe.Fallback.CraftingShare.Ladder
 
@@ -2161,6 +2352,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="field-extensionasset-tool-durability-ladder-floors-item"></a>
 ###### ExtensionAsset.Tool.Durability.Ladder.Floors[]
@@ -2169,6 +2361,17 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
+
+<a id="field-extensionasset-page-sections-item-odds-nextfloor"></a>
+###### ExtensionAsset.Page.Sections[].Odds.NextFloor
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Factor` | `string` | `null` | The factor id whose reading the ladders step on (such as hytale:stat). |
+| `Param` | `string` | `null` | The factor's param (such as a stat id). |
+| `LabelKey` | `string` | `null` | What the reading is called, a key of rpgstations.lang without the rpgstations. prefix whose value takes the number needed as {0} and the worker's own reading as {1}. Absent: the line is not shown. |
+| `Requires` | [Requires](#type-requires) | `null` | Who sees this line, on top of the section's own Requires (a higher rank of the technique that opens the section). Absent: everyone who sees the section. |
 
 <a id="field-extensionasset-recipe-fallback-craftingshare-ladder-floors-item"></a>
 ###### ExtensionAsset.Recipe.Fallback.CraftingShare.Ladder.Floors[]
@@ -2177,6 +2380,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `Min` | `double` | `null` | The summed-value threshold this floor requires (inclusive); reader-defaults to 0, and a 0 threshold is reachable (the baseline tier). |
 | `Scale` | `double` | `null` | The multiplier this floor supplies while it is the reached one, applied to whatever the ladder sits on: every per-cycle contribution Amount (ContributionScale), a paced beat's length (Pace.Ladder), the yield's Scale (Recipe.Yield.Ladder), the tool wear a cycle or swing drains (Tool.Durability.Ladder), or the crafting share (Recipe.Fallback.CraftingShare.Ladder). Reader-defaults to 1.0 (neutral). |
+| `Conditions` | array of [Condition](#type-condition) | `null` | Factor bounds the worker must also pass, every one of them, for this floor to count as reached. A floor whose bounds fail is passed over, so the worker is held on the highest floor below it whose Min and bounds they do reach (or the neutral 1.0 when none): a better tool pays its floor only from the reading a bound names. An unregistered factor fails closed, passing the floor over. Unauthored, the floor asks only its Min. |
 
 <a id="type-settingsasset"></a>
 ## SettingsAsset
@@ -2190,6 +2394,8 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Limits` | [Limits](#field-settingsasset-limits) | `null` | Ceilings a server owner can set on what this engine is allowed to have live at once (sessions and puppets per world, placed-input stashes per chunk section), plus the unattended pass's per-world visit interval and a ceiling on how many accrued unattended cycles one gather pays. Absent, or any ceiling leaf left null, means unlimited; the interval defaults to 1000ms. |
 | `Moments` | map of [Presentation](#type-presentation) | `null` | Engine-wide default cues, keyed by moment id exactly like an action's own Moments (Cycle/Swing/Impact/Completion/Ready/Overdone, Refused and Refused:<Reason>, or a Step:/Cue: id); ids are written Is_Like_This and matched case-insensitively. An entry here sits UNDER every action's entry for the same id, per leaf: the action's authored leaves win and the leaves it omits fall through to this one, so a moment no action dressed still plays. The Refused entries are what a turned-away press answers with, and they resolve nearest-first per leaf: the action's Refused:<Reason>, the action's Refused, this map's Refused:<Reason>, then this map's Refused. An authored empty Sounds array means silence and is different from leaving the key out, which falls through. A refusal cue plays at once: a DelayMs on it, or on one of its Sounds, is read as zero. Under native Parent the map merges PER MOMENT ID. |
 | `Refusals` | [Refusals](#field-settingsasset-refusals) | `null` | How a turned-away press is answered when the same player repeats it: the repeat window inside which the same reason at the same block is answered by its sound alone. |
+| `Notices` | [Notices](#field-settingsasset-notices) | `null` | Whether a station tells the player whose work it is when that work reaches a point: a round finished, the work ended, a pile worked with nobody there ran dry, a queue moved on with pieces waiting. The telling is the shared library's WorkNotice moment, which another mod answers (a chime, a compass mark); this engine shows nothing itself. On unless written. |
+| `Page` | [Page](#field-settingsasset-page) | `null` | The station page (the readout a worker opens at a station with an empty hand and a crouched press): how many finds each worker's log keeps. |
 
 <a id="field-settingsasset-summaryhud"></a>
 ### SettingsAsset.SummaryHud
@@ -2223,6 +2429,20 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 |---|---|---|---|
 | `RepeatWindowMs` | `long` | `null` | Milliseconds inside which the same player pressing the same station again for the SAME reason is answered by the refusal cue's sound alone: no second notice stacks on the first, no second particle burst or camera shake, and no event for a listening mod. A different reason, or the same reason at another block, always gets the full answer. Null (the default) means 1500; 0 answers every press in full. |
 
+<a id="field-settingsasset-notices"></a>
+### SettingsAsset.Notices
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Enabled` | `boolean` | `null` | False: no station tells anyone when their work reaches a point, so nothing that answers a WorkNotice (a chime, a mark) ever goes off. True unless written. |
+
+<a id="field-settingsasset-page"></a>
+### SettingsAsset.Page
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `LogKeep` | `integer` | `null` | How many finds each worker's log keeps for each log section on a station page; once it is full the oldest find is dropped as a new one is written. A section can show fewer, never more. Null (the default) means 25; the most is 200. |
+
 <a id="type-protectlistasset"></a>
 ## ProtectListAsset
 
@@ -2245,4 +2465,14 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Function` | `string` | `null` | Match the held item's live function: 'Weapon' \| 'Armor' \| 'Tool'. |
 | `Quality` | array of `string` | `null` | Match the quality the held or placed stack carries: native ItemQuality ids (Common, Rare, Developer, or a pack's own tier), any one of them, without regard to case. A stack reads the quality given to it (a stamp can give one), else its item's current quality; a counted pile entry reads its item's; a placed block reads none, so this route never matches a block. |
 | `Except` | array of *(cyclic reference to ActionInput)* | `null` | A material the routes above accept is REFUSED when a nested matcher here (the same ItemId \| ResourceTypeId \| Tags \| Function \| Quality routes, match = ANY) accepts it too. One matcher, or an array of them; an extension's overlay adds its entries beside these. Carves a hole in a broad match without listing every id; absent excludes nothing, and an entry authoring no route matches nothing, so it excludes nothing either. On a Custody.Input or a socket Match with no route of its own, the holes are carved out of what the station derives from its recipe and fallback routes. |
+
+<a id="type-resourcealiasasset"></a>
+## ResourceAliasAsset
+
+| Key | Type | Default | Documentation |
+|---|---|---|---|
+| `Tags` | map of array of `string` | `null` | Tags are a general way to describe an asset that can be interpreted by other systems in a way they see fit.<br><br>For example you could tag something with a **Material** tag with the values **Solid** and **Stone**, And another single tag **Ore**.<br><br>Tags will be expanded into a single list of tags automatically. Using the above example with **Material** and **Ore** the end result would be the following list of tags: **Ore**, **Material**, **Solid**, **Stone**, **Material=Solid** and **Material=Stone**. |
+| `Name` | `string` | `null` | Ignored - the alias id comes from the asset filename, not this key. Kept as a schema field for editor display only. |
+| `Match` | array of `string` | `null` | The items this file adds a family to: each entry is an exact item id, a name pattern with * (matched along the item's own id), or a set key (ItemTag:Type=Ore, BlockFamily:Hard_Wood). An empty list matches nothing. |
+| `CountsAs` | array of `string` | `null` | The native resource family ids (as an item's own ResourceTypes name them, such as Wood_Lightwood_Trunk) each matched item counts as at every station, beside the ones its asset names. Every station that holds its material in custody (the Sawmill's pile, a table's socket) takes the item wherever it takes that family and works it as that family. |
 

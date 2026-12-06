@@ -28,6 +28,9 @@ import com.ziggfreed.common.asset.AssetStoreRegistrar;
 import com.ziggfreed.common.cast.WorldEvictors;
 import com.ziggfreed.common.loot.reward.RewardKinds;
 import com.ziggfreed.common.stats.condition.StationWork;
+import com.ziggfreed.common.world.gather.DropReceivers;
+import com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenCustomUIInteraction;
+import com.ziggfreed.rpgstations.salvage.FieldSalvagePage;
 import com.ziggfreed.rpgstations.api.RpgStationsApi;
 import com.ziggfreed.rpgstations.api.impl.FactorRegistryImpl;
 import com.ziggfreed.rpgstations.api.impl.FlairUnlockRegistryImpl;
@@ -37,6 +40,7 @@ import com.ziggfreed.rpgstations.asset.AssetEditorDataSets;
 import com.ziggfreed.rpgstations.asset.ExtensionAsset;
 import com.ziggfreed.rpgstations.asset.FlairAsset;
 import com.ziggfreed.rpgstations.asset.ProtectListAsset;
+import com.ziggfreed.rpgstations.asset.ResourceAliasAsset;
 import com.ziggfreed.rpgstations.asset.RpgStationsSettingsAsset;
 import com.ziggfreed.rpgstations.asset.StationAsset;
 import com.ziggfreed.rpgstations.asset.StructurePatternAsset;
@@ -44,17 +48,24 @@ import com.ziggfreed.rpgstations.command.RpgStationsCommand;
 import com.ziggfreed.rpgstations.interaction.StationRetrieveInteraction;
 import com.ziggfreed.rpgstations.interaction.StationUseInteraction;
 import com.ziggfreed.rpgstations.loot.StationRewardKinds;
+import com.ziggfreed.rpgstations.owner.RpgStationsOwnerMenu;
 import com.ziggfreed.rpgstations.progression.StationProgressProducers;
 import com.ziggfreed.rpgstations.station.ActionCatalog;
 import com.ziggfreed.rpgstations.station.ExtensionCatalog;
 import com.ziggfreed.rpgstations.station.FlairCatalog;
 import com.ziggfreed.rpgstations.station.ProtectListCatalog;
+import com.ziggfreed.rpgstations.station.ResourceAliasCatalog;
+import com.ziggfreed.rpgstations.station.RenamedStats;
 import com.ziggfreed.rpgstations.station.SettingsCatalog;
+import com.ziggfreed.rpgstations.station.StationTextArgs;
 import com.ziggfreed.rpgstations.station.StationBlockPlaceSystem;
 import com.ziggfreed.rpgstations.station.PatternCatalog;
 import com.ziggfreed.rpgstations.station.StationCatalog;
 import com.ziggfreed.rpgstations.station.StationCustodyBreakSystem;
 import com.ziggfreed.rpgstations.station.StationDeathSystem;
+import com.ziggfreed.rpgstations.station.StationFindsComponent;
+import com.ziggfreed.rpgstations.station.StationIntakeQueue;
+import com.ziggfreed.rpgstations.station.StationLinkComponent;
 import com.ziggfreed.rpgstations.station.StationFrameSystem;
 import com.ziggfreed.rpgstations.station.StationInterruptDamageSystem;
 import com.ziggfreed.rpgstations.station.StationService;
@@ -127,6 +138,7 @@ public class RpgStationsPlugin extends JavaPlugin {
         RpgStationsApi.set(RpgStationsApiImpl.getInstance());
         FactorRegistryImpl.getInstance().registerBuiltins();
         registerRewardKinds();
+        RpgStationsOwnerMenu.register(getDataDirectory());
         registerExtensionSources();
         registerStationAssetStore();
         registerActionAssetStore();
@@ -135,12 +147,17 @@ public class RpgStationsPlugin extends JavaPlugin {
         registerFlairAssetStore();
         registerFlairUnlockDefault();
         registerSettingsAssetStore();
+        StationTextArgs.register();
         registerProtectListAssetStore();
+        registerResourceAliasAssetStore();
         registerAssetEditorDataSets();
         registerStationInteraction();
         registerStationRetrieveInteraction();
+        registerFieldSalvagePage();
         registerStationSystems();
+        registerStationFinds();
         registerStationWork();
+        RenamedStats.register();
         registerTeardownHooks();
         registerWorldEviction();
         registerProgressProducers();
@@ -257,6 +274,20 @@ public class RpgStationsPlugin extends JavaPlugin {
     }
 
     /**
+     * The worker's saved finds log ({@link StationFindsComponent}): a component of its own on the player, so no
+     * record an older release wrote ever holds it, attached as the player connects.
+     */
+    private void registerStationFinds() {
+        StationFindsComponent.register(getEntityStoreRegistry());
+        StationFindsComponent.install(this);
+        // Work.Intake.Link: the worker's linked pile (saved with them) and the world's saved queue of what waits for
+        // a linked pile whose chunk is not loaded (a world resource with its own save file).
+        StationLinkComponent.register(getEntityStoreRegistry());
+        StationLinkComponent.install(this);
+        StationIntakeQueue.register(getEntityStoreRegistry());
+    }
+
+    /**
      * Answers CommonLib's "working at a station" ({@link StationWork}, the seam behind its
      * {@code ZigWorkingAt} entity condition) from this mod's own live sessions
      * ({@link StationService#workOf}: the station, the cycle being worked and the piece), so a
@@ -298,6 +329,7 @@ public class RpgStationsPlugin extends JavaPlugin {
                 return;
             }
             var worldUuid = playerRef.getWorldUuid();
+            StationService.getInstance().intakeForget(uuid);
             try {
                 World world = worldUuid != null ? Universe.get().getWorld(worldUuid) : null;
                 if (world != null && world.isAlive()) {
@@ -479,7 +511,8 @@ public class RpgStationsPlugin extends JavaPlugin {
         for (Map.Entry<String, ExtensionAsset> entry : assetMap.getAssetMap().entrySet()) {
             layer.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
         }
-        ExtensionCatalog.getInstance().fold(layer, false);
+        // The server owner's extensions.json is read over the packs' extensions, then the catalog folds the result.
+        RpgStationsOwnerMenu.mergeExtensions(layer);
         Log.info("Extension asset layer: folded " + layer.size() + " extension(s) into ExtensionCatalog: "
                 + layer.keySet());
     }
@@ -574,7 +607,8 @@ public class RpgStationsPlugin extends JavaPlugin {
         for (Map.Entry<String, RpgStationsSettingsAsset> entry : assetMap.getAssetMap().entrySet()) {
             layer.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
         }
-        SettingsCatalog.getInstance().fold(layer, false);
+        // The server owner's settings.json is read over the packs' settings, then the catalog folds the result.
+        RpgStationsOwnerMenu.mergeSettings(layer);
         Log.info("Settings asset layer: folded " + layer.size() + " settings entry(ies), Enabled="
                 + SettingsCatalog.getInstance().current().isEnabled());
     }
@@ -610,6 +644,36 @@ public class RpgStationsPlugin extends JavaPlugin {
                 + layer.keySet());
     }
 
+    /**
+     * Registers the {@link ResourceAliasAsset} Pattern-A store at {@code Server/RpgStations/ResourceAliases} and folds
+     * every loaded file into {@link ResourceAliasCatalog}: items that count as one more native resource family at
+     * every station. The files ADD UP; a later layer's file of the same name replaces the earlier one.
+     */
+    private void registerResourceAliasAssetStore() {
+        AssetStoreRegistrar.registerStore(
+                ResourceAliasAsset.class,
+                new DefaultAssetMap<String, ResourceAliasAsset>(),
+                "RpgStations/ResourceAliases",
+                ResourceAliasAsset::getId,
+                ResourceAliasAsset.CODEC,
+                null);
+        getEventRegistry().register(LoadedAssetsEvent.class, ResourceAliasAsset.class,
+                RpgStationsPlugin::onResourceAliasAssetsLoaded);
+    }
+
+    private static void onResourceAliasAssetsLoaded(
+            LoadedAssetsEvent<String, ResourceAliasAsset, DefaultAssetMap<String, ResourceAliasAsset>> event) {
+        DefaultAssetMap<String, ResourceAliasAsset> assetMap = event.getAssetMap();
+        Map<String, ResourceAliasAsset> layer = new LinkedHashMap<>();
+        for (Map.Entry<String, ResourceAliasAsset> entry : assetMap.getAssetMap().entrySet()) {
+            layer.put(entry.getKey().toLowerCase(Locale.ROOT), entry.getValue());
+        }
+        ResourceAliasCatalog.getInstance().fold(layer, false);
+        StationCatalog.getInstance().invalidateResolvedConversions();
+        Log.info("ResourceAlias asset layer: folded " + layer.size() + " alias file(s) into ResourceAliasCatalog: "
+                + layer.keySet());
+    }
+
     /** Registers {@code "rpg_station_use"}, the object-form interaction every station block references. */
     private void registerStationInteraction() {
         try {
@@ -630,6 +694,16 @@ public class RpgStationsPlugin extends JavaPlugin {
      * points at that ONE shared asset ({@code station.StationCustodyDisplay#addRetrieveInteraction}),
      * so this registration (unlike {@link #registerStationInteraction}) needs no per-station Java.
      */
+    /** The field salvage page, under its own page id, for any kit item whose OpenCustomUI names it. */
+    private void registerFieldSalvagePage() {
+        try {
+            getCodecRegistry(OpenCustomUIInteraction.PAGE_CODEC).register(FieldSalvagePage.PAGE_ID,
+                    FieldSalvagePage.Supplier.class, FieldSalvagePage.Supplier.CODEC);
+        } catch (Exception e) {
+            throw new IllegalStateException("could not register the field salvage page", e);
+        }
+    }
+
     private void registerStationRetrieveInteraction() {
         try {
             getCodecRegistry(Interaction.CODEC).register(
@@ -762,11 +836,14 @@ public class RpgStationsPlugin extends JavaPlugin {
         // multi-station anchor discovery reads (StationBlockPlaceSystem); the break side (index
         // removal + ANCHOR_LOST) is handled by StationCustodyBreakSystem -> onCustodyBlockBroken.
         getEntityStoreRegistry().registerSystem(new StationBlockPlaceSystem());
+        // Work.Intake: a block a worker breaks hands its drops to their nearest loaded pile (the library's drop seam).
+        DropReceivers.register(StationService.INTAKE_RECEIVER_ID, StationService.getInstance().intakeReceiver());
     }
 
     @Override
     protected void shutdown() {
         StationService.getInstance().stopAll(StationService.StopReason.SERVER_STOP);
+        DropReceivers.unregister(StationService.INTAKE_RECEIVER_ID);
         ExtensionCatalog.getInstance().unregisterLootableRollSource();
         ExtensionCatalog.getInstance().unregisterRollPoolEntrySource();
         Log.info("RpgStations shutdown complete.");

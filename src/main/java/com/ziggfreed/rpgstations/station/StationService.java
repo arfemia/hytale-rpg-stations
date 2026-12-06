@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -27,17 +28,21 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import org.joml.Vector3d;
+import org.joml.Vector3i;
 import org.joml.Vector3f;
 
 import com.hypixel.hytale.assetstore.AssetExtraInfo;
 import com.hypixel.hytale.component.ArchetypeChunk;
 import com.hypixel.hytale.component.CommandBuffer;
 import com.hypixel.hytale.component.ComponentAccessor;
+import com.hypixel.hytale.component.ComponentType;
 import com.hypixel.hytale.component.Ref;
+import com.hypixel.hytale.component.ResourceType;
 import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.math.util.ChunkUtil;
 import com.hypixel.hytale.protocol.AnimationSlot;
 import com.hypixel.hytale.protocol.Direction;
+import com.hypixel.hytale.protocol.GameMode;
 import com.hypixel.hytale.protocol.EntityPart;
 import com.hypixel.hytale.protocol.InteractionType;
 import com.hypixel.hytale.protocol.ItemResourceType;
@@ -68,6 +73,7 @@ import com.hypixel.hytale.server.core.modules.interaction.interaction.config.Int
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.RootInteraction;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.chunk.section.ChunkSection;
 import com.hypixel.hytale.server.core.universe.world.storage.ChunkStore;
@@ -108,8 +114,11 @@ import com.ziggfreed.common.ui.hud.panel.HudBarReading;
 import com.ziggfreed.common.ui.hud.panel.HudPanels;
 import com.ziggfreed.common.ui.rows.SummaryRow;
 import com.ziggfreed.common.util.NumberFormatter;
+import com.ziggfreed.common.playerdata.PlayerRecords;
 import com.ziggfreed.common.world.BlockOps;
+import com.ziggfreed.common.world.ChunkSections;
 import com.ziggfreed.common.world.stash.BlockStash;
+import com.ziggfreed.common.world.gather.DropReceivers;
 import com.ziggfreed.common.world.stash.BlockStashes;
 import com.ziggfreed.common.world.stash.StashPile;
 import com.ziggfreed.rpgstations.api.EnhanceLine;
@@ -141,6 +150,7 @@ import com.ziggfreed.common.inventory.PlayerAccess;
 import com.ziggfreed.rpgstations.util.ItemDropUtil;
 import com.ziggfreed.rpgstations.util.ItemGrantUtil;
 import com.ziggfreed.rpgstations.util.Log;
+import com.ziggfreed.rpgstations.util.OverflowChests;
 
 /**
  * Session lifecycle + work loop for interactive stations.
@@ -468,6 +478,7 @@ public final class StationService {
         // needs the matching registration to drop an unloaded world's entry at the same moment.
         WorldEvictors.registerEvictor(pendingMomentCounts::remove);
         WorldEvictors.registerEvictor(unattendedNextRunAtMs::remove);
+        WorldEvictors.registerEvictor(intakeQueueNextRunAtMs::remove);
     }
 
     @Nonnull
@@ -567,6 +578,12 @@ public final class StationService {
             // owner-private, so anyone's press re-materializes it.
             respawnDisplayIfMissing(preClaim, blockKey, commandBuffer);
         }
+        // 1.5) The station page: a crouched press with an empty hand opens the readout of a worker who holds a
+        // section of it (an extension's Page), before any action is chosen, so an empty table can be read too.
+        if (sneaking && StationPageOpener.open(store, ref, player, playerRef, asset, preClaim, blockX, blockY, blockZ)) {
+            return;
+        }
+
         // The block's socket-satisfaction readings (rpgstations:socket_filled), computed ONCE per
         // press over EVERY action's sockets: a Block socket is world state at this block, so a
         // sibling action may honestly gate on it too (the cooking pit's Grill yields to Stew the
@@ -637,6 +654,9 @@ public final class StationService {
                 return;
             }
             boolean loadedBefore = claim != null && claim.totalQuantity() > 0;
+            if (loadedBefore && claim.ownerId.equals(playerUuid)) {
+                intakeRemember(playerUuid, blockKey, action); // a loaded pile of theirs (Work.Intake's memo)
+            }
             if (!loadedBefore) {
                 // Self-heal: a Loaded block-state with a TRULY EMPTY stash behind it resets to
                 // Empty here, idempotently. A non-empty stash never reaches this branch - custody
@@ -644,7 +664,10 @@ public final class StationService {
                 // block's Loaded look CORRECT rather than stale.
                 flipCustodyState(world, blockX, blockY, blockZ, custody, false);
             }
-            boolean roomLeft = claim == null || claim.totalQuantity() < custody.effectiveMaxQuantity();
+            // A heaping presser (Work.Heap) may still add a piece beside the one a full single-item station holds.
+            StationCustodyHeap.Allowance heapAllowance = heapAllowanceOf(store, playerRef, asset, action);
+            boolean roomLeft = claim == null || claim.totalQuantity() < custody.effectiveMaxQuantity()
+                    || heapAllowance.heaps();
             StationCustody.PlacementDenial placeDenial = null;
             if (roomLeft) {
                 InventoryComponent.Hotbar hotbarComp =
@@ -654,7 +677,7 @@ public final class StationService {
                 int foundMoved = 0;
                 Custody.ResolvedSocket foundSocket = null;
                 StationCustody.PlacementRoute heldRoute = routeStack(custodySockets, claim, playerUuid,
-                        custody, asset, action, heldForPlacement);
+                        custody, asset, action, heldForPlacement, heapAllowance);
                 placeDenial = heldRoute.denial();
                 if (heldRoute.placed()) {
                     // Owner ceiling on stashes per chunk section (Settings.Limits
@@ -671,7 +694,7 @@ public final class StationService {
                     }
                     heldMoved = placeIntoCustody(store, ref, commandBuffer, world, blockKey, playerUuid, asset.getId(),
                             action.getActionId(), hotbarComp.getInventory(), hotbarComp.getActiveSlot(),
-                            heldForPlacement, custody, heldRoute.socket(), blockX, blockY, blockZ);
+                            heldForPlacement, custody, heldRoute.socket(), heapAllowance, blockX, blockY, blockZ);
                 }
                 if (heldMoved <= 0 && hotbarComp != null && !custody.effectiveHeldOnly()) {
                     // R3 fix (directive 5's held-else-inventory ruling): the held slot didn't
@@ -680,7 +703,7 @@ public final class StationService {
                     // to placement. A HeldOnly custody never scans: what the player holds is the
                     // whole offer, so a press can never pull gear out of the bag unasked.
                     InventoryMatch found = findFirstCustodyMatchInInventory(store, ref, custody, custodySockets,
-                            asset, action, hotbarComp.getActiveSlot(), claim, playerUuid);
+                            asset, action, hotbarComp.getActiveSlot(), claim, playerUuid, heapAllowance);
                     if (found != null) {
                         // Same ceiling, same reason, at the backpack-sourced placement site.
                         if (claim == null && atStashCap(world, blockX, blockY, blockZ)) {
@@ -689,12 +712,14 @@ public final class StationService {
                         }
                         foundMoved = placeIntoCustody(store, ref, commandBuffer, world, blockKey, playerUuid,
                                 asset.getId(), action.getActionId(), found.container(), found.slot(), found.stack(),
-                                custody, found.socket(), blockX, blockY, blockZ);
+                                custody, found.socket(), heapAllowance, blockX, blockY, blockZ);
                         foundSocket = found.socket();
                     }
                 }
                 PlacedPiece placed = placedPiece(heldMoved, heldRoute.socket(), foundMoved, foundSocket);
                 if (placed.placed()) {
+                    intakeRemember(playerUuid, blockKey, action);
+                    intakeLinkOnLoad(store, ref, playerRef, asset, action, blockX, blockY, blockZ);
                     if (!loadedBefore) {
                         flipCustodyState(world, blockX, blockY, blockZ, custody, true);
                     }
@@ -704,8 +729,14 @@ public final class StationService {
                     boolean armedUnattended = stampUnattendedLoad(world, blockX, blockY, blockZ, store, playerRef,
                             asset, action, placed.socket());
                     registerUnattendedIfEnabled(blockKey, action);
+                    // Work.LoadAll: a crouched press goes on loading every further piece the presser may.
+                    if (sneaking) {
+                        loadAll(store, ref, commandBuffer, world, blockKey, playerUuid, playerRef, asset, action,
+                                custody, custodySockets, blockX, blockY, blockZ);
+                    }
                     toast(playerRef, RpgMsg.tr(loadedBefore
                             ? "ui.station.custody.topped_up" : "ui.station.custody.placed"));
+                    StationPageOpener.hintOnce(store, ref, playerRef, player, asset, action, claim);
                     if (armedUnattended) {
                         toast(playerRef, RpgMsg.tr("ui.station.custody.unattended"));
                     }
@@ -1037,6 +1068,13 @@ public final class StationService {
         // The progress row's denominator counts cycles at the worker's batch, as the pile will drain.
         s.cycleBatch = StationBatch.resolve(classicBatch, engageLookup);
         s.feedableCyclesAtStart = StationBatch.cyclesLeft(s.feedableCyclesAtStart, s.cycleBatch);
+        // Work.Carry: a session started soon after the worker's last one here carries its cycle count on.
+        s.carriedCycles = carriedCycles(s, work, store, player, action);
+        // Work.Overflow: how far from the station a chest takes what the worker's bag cannot, read for them now.
+        StationAsset.Work.Overflow overflow = work != null ? work.getOverflow() : null;
+        s.overflowReach = overflow == null || overflow.getWithin() == null ? 0
+                : countOf(overflow.getWithin(),
+                        FactorRegistryImpl.getInstance().snapshotFor(buildFactorContext(s, store, player, action, 1)));
 
         StationAsset.Animation.Swing swing = animation != null ? animation.getSwing() : null;
         s.swingIntervalMs = swing != null && swing.getIntervalMs() != null && swing.getIntervalMs() > 0
@@ -1153,6 +1191,8 @@ public final class StationService {
         // session-empty early return - its whole point is stations working while nobody holds a
         // session. Throttled per world inside.
         tickUnattended(world, commandBuffer);
+        // The intake queue (Work.Intake.Link) rides beside it: what waits for a linked pile goes in once its chunk loads.
+        tickIntakeQueue(world, store, commandBuffer);
         ConcurrentLinkedQueue<StationSession> sessions = sessionsByWorld.peek(world);
         if (sessions == null || sessions.isEmpty()) {
             return;
@@ -1195,7 +1235,9 @@ public final class StationService {
                     // the shipped sawmill; it exists for a future authored Wait-bearing program.
                     if (now >= s.stepDeadlineMs) {
                         int before = s.cyclesDone;
-                        boolean resumed = resumeCycleProgram(s, store, commandBuffer);
+                        // Work.Overflow: what this pass cannot fit in the worker's bag tries their chests first.
+                        boolean resumed = OverflowChests.during(s.overflowReach, workerGameMode(s, store),
+                                () -> resumeCycleProgram(s, store, commandBuffer));
                         if (s.cyclesDone > before) {
                             // Only an authored Steps program ever suspends (the implicit program
                             // never does), so feedableCyclesAtStart is 0 here too: the completed
@@ -1210,7 +1252,8 @@ public final class StationService {
                     }
                 } else if (now >= s.nextCycleAtMs) {
                     s.nextCycleAtMs = now + s.cycleMs;
-                    if (!runCycle(s, store, commandBuffer)) {
+                    if (!OverflowChests.during(s.overflowReach, workerGameMode(s, store),
+                            () -> runCycle(s, store, commandBuffer))) {
                         it.remove();
                         continue;
                     }
@@ -1493,9 +1536,7 @@ public final class StationService {
         Custody custody = action.getCustody();
         StationCustodyClaim claim = custody != null ? custodyClaimAt(sessionWorld(s), s.blockX, s.blockY, s.blockZ) : null;
         List<Custody.ResolvedSocket> sockets = custody != null ? custody.effectiveSockets() : List.of();
-        boolean queue = action.getWork() != null && action.getWork().effectiveQueue();
-        s.queueSocketId = queue && claim != null
-                ? StationCustody.nextFilledSocket(sockets, queueWorkable(claim)) : null;
+        s.queueSocketId = queueSocketFor(claim, action, sockets);
         s.factorItem = pieceInCustody(claim, sockets, s.queueSocketId, null);
         return dispatchProgram(s, store, commandBuffer, asset, action, player, steps, attemptCycleIndex, 0, false);
     }
@@ -1723,6 +1764,9 @@ public final class StationService {
         onCycleCompleted(s, store, commandBuffer, action, false, s.cyclesDone, scale);
 
         StationAsset.Work work = action.getWork();
+        // The worker hears the cycle (and, at a queue, how many pieces still wait) through the shared WorkNotice.
+        StationNotices.cycleDone(s, store, commandBuffer,
+                work != null && work.effectiveQueue() ? queueLeft(s, action) : 0);
         // The ritual queue (Work.Queue): while another filled socket waits, the next pass takes it
         // on the next frame (one full ritual after another), whatever Looping says; once every
         // socket is empty the ordinary end-of-pass rule below decides.
@@ -1737,6 +1781,86 @@ public final class StationService {
         return true;
     }
 
+    /**
+     * Each worker's last session count per station and action ({@code Work.Carry}): the count it reached and when it
+     * ended, keyed {@code <player>:<station>:<action>} lower-cased. Transient and single-process by design: a carry
+     * window is seconds to minutes, so it survives a relog on the same server and nothing older is worth saving; an
+     * entry is taken when the worker's next session there reads it.
+     */
+    private final ConcurrentHashMap<String, CarriedCount> lastCounts = new ConcurrentHashMap<>();
+
+    /** Where a session's count stood when it ended. */
+    private record CarriedCount(int cycles, long endedAtMs) {
+    }
+
+    @Nonnull
+    private static String carryKey(@Nonnull UUID player, @Nullable String stationId, @Nullable String actionId) {
+        return (player + ":" + stationId + ":" + actionId).toLowerCase(Locale.ROOT);
+    }
+
+    /** The worker's game mode for the overflow chests' permission check; null when it cannot be read (no chest). */
+    @Nullable
+    private static GameMode workerGameMode(@Nonnull StationSession s, @Nonnull Store<EntityStore> store) {
+        if (s.overflowReach <= 0 || s.ref == null || !s.ref.isValid()) {
+            return null;
+        }
+        try {
+            Player player = store.getComponent(s.ref, Player.getComponentType());
+            return player != null ? player.getGameMode() : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Note where {@code s}'s count stood as it stopped, when it counted anything. */
+    private void rememberCount(@Nonnull StationSession s) {
+        int count = s.cyclesDone + s.carriedCycles;
+        if (count > 0 && s.playerUuid != null) {
+            lastCounts.put(carryKey(s.playerUuid, s.stationId, s.actionId),
+                    new CarriedCount(count, System.currentTimeMillis()));
+        }
+    }
+
+    /**
+     * The count {@code s} carries in under {@code work}'s {@code Carry}: the worker's last session here, when it ended
+     * no more than {@code Within} seconds ago (read for the worker now); 0 otherwise. Taking the note either way, so a
+     * count carries once.
+     */
+    private int carriedCycles(@Nonnull StationSession s, @Nullable StationAsset.Work work,
+            @Nullable Store<EntityStore> store, @Nonnull Player player,
+            @Nonnull ActionResolver.ResolvedAction action) {
+        if (s.playerUuid == null) {
+            return 0;
+        }
+        CarriedCount last = lastCounts.remove(carryKey(s.playerUuid, s.stationId, action.getActionId()));
+        StationAsset.Work.Carry carry = work != null ? work.getCarry() : null;
+        if (last == null || carry == null || carry.getWithin() == null) {
+            return 0;
+        }
+        int withinSeconds = countOf(carry.getWithin(),
+                FactorRegistryImpl.getInstance().snapshotFor(buildFactorContext(s, store, player, action, 1)));
+        return StationCarry.carries(last.cycles(), last.endedAtMs(), System.currentTimeMillis(), withinSeconds)
+                ? last.cycles() : 0;
+    }
+
+    /** How many filled Item sockets the ritual queue still holds after this pass (the queue's pieces waiting). */
+    private int queueLeft(@Nonnull StationSession s, @Nonnull ActionResolver.ResolvedAction action) {
+        Custody custody = action.getCustody();
+        StationCustodyClaim claim = custody == null ? null
+                : custodyClaimAt(sessionWorld(s), s.blockX, s.blockY, s.blockZ);
+        if (claim == null) {
+            return 0;
+        }
+        Predicate<String> workable = queueWorkable(claim);
+        int left = 0;
+        for (Custody.ResolvedSocket socket : custody.effectiveSockets()) {
+            if (socket.itemRoute() && workable.test(socket.id())) {
+                left++;
+            }
+        }
+        return left;
+    }
+
     /** Does another filled Item socket wait for the ritual queue after this pass? */
     private boolean queueHasNext(@Nonnull StationSession s, @Nonnull ActionResolver.ResolvedAction action) {
         Custody custody = action.getCustody();
@@ -1746,6 +1870,32 @@ public final class StationService {
         StationCustodyClaim claim = custodyClaimAt(sessionWorld(s), s.blockX, s.blockY, s.blockZ);
         return claim != null && StationCustody.nextFilledSocket(custody.effectiveSockets(),
                 queueWorkable(claim)) != null;
+    }
+
+    /**
+     * Under {@code Work.Queue} the NEXT filled socket in authored order, the one the next pass works; null for an
+     * action with no queue or no claim.
+     */
+    @Nullable
+    private static String queueSocketFor(@Nullable StationCustodyClaim claim, @Nonnull ActionResolver.ResolvedAction action,
+            @Nonnull List<Custody.ResolvedSocket> sockets) {
+        boolean queue = action.getWork() != null && action.getWork().effectiveQueue();
+        return queue && claim != null ? StationCustody.nextFilledSocket(sockets, queueWorkable(claim)) : null;
+    }
+
+    /**
+     * The piece the NEXT pass of {@code action} works at a claim: the queue's next filled socket under
+     * {@code Work.Queue}, else the first Item socket, the same capture a session takes as a pass begins; null when
+     * nothing stands there.
+     */
+    @Nullable
+    static ItemStack nextPiece(@Nullable StationCustodyClaim claim, @Nonnull ActionResolver.ResolvedAction action) {
+        Custody custody = action.getCustody();
+        if (custody == null || claim == null) {
+            return null;
+        }
+        List<Custody.ResolvedSocket> sockets = custody.effectiveSockets();
+        return pieceInCustody(claim, sockets, queueSocketFor(claim, action, sockets), null);
     }
 
     /**
@@ -1885,8 +2035,46 @@ public final class StationService {
      * and reports nothing.
      */
     static void commitIteration(@Nonnull StationSession s, @Nonnull Store<EntityStore> store) {
+        List<ConsumedInput> committed = new ArrayList<>();
         for (InputConsumption consumption : commitIterationLedger(s)) {
             onInputConsumed(store, consumption);
+            committed.addAll(consumption.consumed());
+        }
+        if (!committed.isEmpty()) {
+            s.lastCommittedInputs = committed;
+        }
+    }
+
+    /**
+     * An {@code rpgstations:input_refund} the cycle's pass collected: {@code share} of the session's last committed
+     * input goes back to the worker (hotbar, storage, then the ground at the station), each stack's share resolved
+     * once (the whole part always, the fraction as the chance of one more), and the input is then spent, so the same
+     * commit is never refunded twice. Only what is committed is refunded (a stop before the commit gives the whole
+     * input back already), and never a single-item socket's own piece (a stack of one that the item cannot stack:
+     * the gear a table unmakes), only stackable input. Nothing with no share, no worker or nothing committed.
+     */
+    private static void refundInputs(@Nonnull StationSession s, @Nonnull Store<EntityStore> store,
+            @Nullable CommandBuffer<EntityStore> commandBuffer, @Nullable Player player, double share) {
+        List<ConsumedInput> committed = s.lastCommittedInputs;
+        if (!(share > 0.0) || player == null || committed == null || committed.isEmpty()) {
+            return;
+        }
+        s.lastCommittedInputs = null;
+        for (ConsumedInput input : committed) {
+            ItemStack stack = input.stack();
+            if (stack == null || stack.isEmpty() || stack.getItem() == null || stack.getItem().getMaxStack() <= 1) {
+                continue;
+            }
+            int back = StochasticCount.resolve(stack.getQuantity() * Math.min(1.0, share),
+                    () -> ThreadLocalRandom.current().nextDouble());
+            if (back <= 0) {
+                continue;
+            }
+            boolean landed = ItemGrantUtil.grantOrDrop(player, new ItemStack(stack.getItemId(), back),
+                    commandBuffer, store, s.blockX, s.blockY, s.blockZ);
+            if (landed && s.playerRef != null) {
+                notifyItemGain(s, stack.getItemId());
+            }
         }
     }
 
@@ -2279,6 +2467,7 @@ public final class StationService {
         if (!result.anyGranted()) {
             return;
         }
+        refundInputs(s, store, commandBuffer, player, result.getInputRefund());
         int bonusLanded = grantBonusOutputItems(s, store, commandBuffer, player, result.getOutputItems());
         // Per-roll origin: an item a roll authored Expected paid is the moment's expected payout
         // (a wage, a return) and reads as ORDINARY produced output, on the plain item row and the
@@ -2290,6 +2479,7 @@ public final class StationService {
         for (Map.Entry<String, Integer> e : result.getFoundItems().entrySet()) {
             s.luckItems.merge(e.getKey(), e.getValue(), Integer::sum);
         }
+        StationFinds.record(store, s.ref, result);
         // A rpgstations:contribution reward buffers its one-shot post for THIS cycle's completed
         // event, which forwards them on oneShotContributions. The pass only ever collects them under
         // a Cycle trigger, so a Completion-trigger roll never queues one nothing would drain. Every
@@ -2500,7 +2690,7 @@ public final class StationService {
                 .stationId(s.stationId)
                 .actionId(action.getActionId())
                 .sessionSeconds(sessionSeconds)
-                .cycleIndex(cycleIndex)
+                .cycleIndex(cycleIndex + s.carriedCycles)
                 .toolPower(resolveHeldToolPower(player, action.getTool()))
                 .toolDurabilityPercent(resolveHeldToolDurabilityPercent(player))
                 .toolPowers(resolveHeldToolPowers(player))
@@ -3846,6 +4036,10 @@ public final class StationService {
         // right here, whichever of the many reasons below ended it (this is the one funnel every stop
         // path reaches, silent ones included).
         fadeSessionRows(s.playerRef);
+        // A session whose work came to its end tells its worker so (the shared WorkNotice's Done).
+        StationNotices.ended(s, reason, store, commandBuffer);
+        // Work.Carry: remember where this run's count stood, for a session the worker starts here soon after.
+        rememberCount(s);
         byPlayer.remove(s.playerUuid, s);
         // And the grants bound to working here stop counting now (with no store, a disconnect, the entity is gone).
         if (store != null && s.ref != null) {
@@ -4081,7 +4275,7 @@ public final class StationService {
                     || s.ref.getStore() != ref.getStore() || s.ref.getIndex() != ref.getIndex()) {
                 return null;
             }
-            return new StationWork.Work(s.stationId, s.cyclesDone + 1, s.factorItem);
+            return new StationWork.Work(s.stationId, s.cyclesDone + 1 + s.carriedCycles, s.factorItem);
         } catch (Throwable t) {
             return null;
         }
@@ -4105,6 +4299,7 @@ public final class StationService {
 
     /** Disconnect hook; no store, entity is gone. */
     public void stopFor(@Nonnull UUID playerUuid, @Nonnull StopReason reason) {
+        StationPageOpener.forget(playerUuid);
         StationSession s = byPlayer.get(playerUuid);
         if (s != null) {
             stop(s, reason, null, null);
@@ -4292,6 +4487,9 @@ public final class StationService {
         // The unattended index's block keys AND hydrated-section markers carry the same world-uuid
         // prefix, so the one predicate sweeps both (the stashes themselves ride the chunks).
         unattendedIndex.dropMatching(keyMatches);
+        // The linked-pile lines told once are keyed "<player>|<block key>".
+        linkWaitTold.removeIf(key -> keyMatches.test(key.substring(key.indexOf('|') + 1)));
+        linkFullTold.removeIf(key -> keyMatches.test(key.substring(key.indexOf('|') + 1)));
         return handles;
     }
 
@@ -4570,6 +4768,15 @@ public final class StationService {
     int batchRuns(@Nonnull StationStepContext ctx, @Nonnull StationStep step, @Nonnull ConversionCheck check,
             @Nonnull Ingredient[] yieldedOutputs, boolean fromCustody) {
         int batch = StationBatch.resolve(StationBatch.batchOf(step.getConvert(), check.recipe), ctx.snapshot);
+        if (fromCustody && ctx.action.getCustody() != null && check.inputs != null && check.inputs.length > 0) {
+            // A heaped socket converts every piece it holds in one beat (Work.Heap): the heap's pieces are the batch's floor.
+            StationCustodyClaim heapClaim = custodyClaimForAnchor(ctx.session, step.getAt());
+            if (heapClaim != null) {
+                String heapSocket = StationCustody.socketIdFor(check.inputs[0].getSocket(), ctx.session.queueSocketId,
+                        ctx.action.getCustody().effectiveSockets());
+                batch = StationCustodyHeap.batchWithHeap(batch, heapClaim.heapPieces(heapSocket));
+            }
+        }
         ctx.session.cycleBatch = Math.max(1, batch);
         if (batch <= 1 || check.inputs == null) {
             return 1;
@@ -6492,7 +6699,7 @@ public final class StationService {
             @Nullable CommandBuffer<EntityStore> commandBuffer) {
         s.iterationConsumedInputs.clear();
         if (s.iterationConsumed.isEmpty() && s.iterationConsumedCustody.isEmpty()
-                && s.iterationConsumedUnique.isEmpty()) {
+                && s.iterationConsumedUnique.isEmpty() && s.iterationConsumedHeap.isEmpty()) {
             return;
         }
         Store<EntityStore> ownerStore = null;
@@ -6516,7 +6723,9 @@ public final class StationService {
             // pile can no longer be resolved, into the player's hands AS ITSELF rather than as a
             // bare fresh stack of its id.
             ItemStack unique = s.iterationConsumedUnique.get(pileEntry.getKey());
-            Map<String, Integer> counts = StationCustodyLedger.countsBesideUnique(pileEntry.getValue(), unique);
+            List<ItemStack> heapPieces = s.iterationConsumedHeap.getOrDefault(pileEntry.getKey(), List.of());
+            Map<String, Integer> counts = StationCustodyLedger.countsBesidePieces(
+                    StationCustodyLedger.countsBesideUnique(pileEntry.getValue(), unique), heapPieces);
             for (Map.Entry<String, Integer> e : counts.entrySet()) {
                 if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0) {
                     continue;
@@ -6536,12 +6745,23 @@ public final class StationService {
                     refund.add(unique);
                 }
             }
+            // A heap's further real stacks the iteration consumed go back beside the first piece as themselves (the
+            // unique stack first, so each counts), or into the player's hands as themselves when the pile is gone.
+            for (ItemStack piece : heapPieces) {
+                if (claim != null) {
+                    claim.addTo(socketId, null, piece.getItemId(), piece.getQuantity());
+                    claim.addHeapStack(socketId, piece);
+                } else {
+                    refund.add(piece);
+                }
+            }
             if (claim != null) {
                 claim.markDirty();
             }
         }
         s.iterationConsumedCustody.clear();
         s.iterationConsumedUnique.clear();
+        s.iterationConsumedHeap.clear();
         for (Map.Entry<String, Integer> e : s.iterationConsumed.entrySet()) {
             if (e.getKey() == null || e.getValue() == null || e.getValue() <= 0) {
                 continue;
@@ -6629,6 +6849,7 @@ public final class StationService {
         s.iterationConsumed.clear();
         s.iterationConsumedCustody.clear();
         s.iterationConsumedUnique.clear();
+        s.iterationConsumedHeap.clear();
     }
 
     /**
@@ -6639,6 +6860,19 @@ public final class StationService {
             @Nonnull String socketId, @Nullable ItemStack unique) {
         if (unique != null) {
             s.iterationConsumedUnique.put(StationCustodyRetrieval.displayKey(blockKey, socketId), unique);
+        }
+    }
+
+    /**
+     * Records the further real stacks of a heap a custody consume took ({@code Work.Heap},
+     * {@link StationCustodyClaim#takeHeapDrained}) into the heap half of the refund ledger, keyed by
+     * originating pile like the unique half, in pile order. Nothing for a drain that took none.
+     */
+    static void recordIterationConsumedHeap(@Nonnull StationSession s, @Nonnull String blockKey,
+            @Nonnull String socketId, @Nonnull List<ItemStack> heapTaken) {
+        if (!heapTaken.isEmpty()) {
+            s.iterationConsumedHeap.computeIfAbsent(StationCustodyRetrieval.displayKey(blockKey, socketId),
+                    k -> new ArrayList<>()).addAll(heapTaken);
         }
     }
 
@@ -6675,7 +6909,7 @@ public final class StationService {
     private static StationCustody.PlacementRoute routeStack(@Nonnull List<Custody.ResolvedSocket> sockets,
             @Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid, @Nonnull Custody custody,
             @Nonnull StationAsset asset, @Nonnull ActionResolver.ResolvedAction action,
-            @Nullable ItemStack held) {
+            @Nullable ItemStack held, @Nonnull StationCustodyHeap.Allowance heap) {
         if (held == null || held.isEmpty()) {
             return new StationCustody.PlacementRoute(null, 0, null);
         }
@@ -6694,7 +6928,7 @@ public final class StationService {
                 held.getQuantity(), heldResourceTypeIds, custody.effectiveMaxQuantity(),
                 socket -> socketAcceptsInput(socket, asset, action, held, heldItemId, heldResourceTypeIds,
                         heldTags, heldFunction, heldQuality),
-                StationService::liveResourceTypeIdsOf);
+                StationService::liveResourceTypeIdsOf, heap, ItemReadings.quality(held));
         // A material no socket took because a socket's Except hole refused it is PROTECTED, not
         // merely the wrong input: the station would have taken it but for the hole, and the player
         // is told so.
@@ -7170,7 +7404,759 @@ public final class StationService {
             @Nonnull Ref<EntityStore> ref, @Nonnull Custody custody,
             @Nonnull List<Custody.ResolvedSocket> sockets, @Nonnull StationAsset asset,
             @Nonnull ActionResolver.ResolvedAction action, short skipSlot,
-            @Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid) {
+            @Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid,
+            @Nonnull StationCustodyHeap.Allowance heap) {
+        return findFirstCustodyMatchInInventory(store, ref, custody, sockets, asset, action, skipSlot, claim,
+                playerUuid, heap, stack -> true);
+    }
+
+    // ==================== Work.Intake: a broken block's drops into the worker's piles ====================
+
+    /** The farthest (in blocks, each axis) a pile may stand to take a break's drops, whatever an action's reading says. */
+    private static final int INTAKE_SCAN_MAX = 64;
+
+    /** The id the intake registers under with the library's drop receivers. */
+    public static final String INTAKE_RECEIVER_ID = "rpgstations:intake";
+
+    /** One pile that may take a break's drops: its claim, action and routing view, and its distance from the worker. */
+    private record IntakeTarget(@Nonnull StationCustodyClaim claim, @Nonnull StationAsset asset,
+            @Nonnull ActionResolver.ResolvedAction action, @Nonnull Custody custody,
+            @Nonnull List<Custody.ResolvedSocket> sockets, double distanceSq) {
+    }
+
+    /**
+     * Where a break's drops go for the worker, in this order: their linked pile ({@code Intake.Link}) when its chunk is
+     * loaded, or its place in the world's saved queue ({@link StationIntakeQueue}) when it is not; then the loaded piles
+     * of theirs {@code Within} reaches, nearest first, the linked pile never twice.
+     */
+    private record IntakePlan(@Nullable IntakeTarget linked, @Nullable LinkWait waiting,
+            @Nonnull List<IntakeTarget> near) {
+
+        static final IntakePlan NONE = new IntakePlan(null, null, List.of());
+
+        boolean isEmpty() {
+            return linked == null && waiting == null && near.isEmpty();
+        }
+    }
+
+    /**
+     * A linked pile whose chunk is not loaded: what it would take waits in {@code queue}, at most {@code max} items for
+     * it ({@code Intake.Waits}, never past the custody's {@code MaxQuantity}). {@code tellKey} names the worker and pile
+     * for the lines told once.
+     */
+    private record LinkWait(@Nonnull StationIntakeQueue queue, int x, int y, int z, @Nonnull String stationId,
+            @Nonnull String actionId, int max, @Nonnull String tellKey) {
+    }
+
+    /**
+     * The library's drop receiver for {@code Work.Intake}: for a player's break it wants the block when their linked
+     * pile, or a loaded pile of theirs in reach, would take the block's item (a linked pile not loaded: when its waiting
+     * place has room), and it keeps what those take of the break's drops in {@link IntakePlan}'s order, returning the
+     * rest. A stack counts into exactly one place: a pile's tally, the queue, or the returned list.
+     */
+    @Nonnull
+    public DropReceivers.Receiver intakeReceiver() {
+        return new DropReceivers.Receiver() {
+            @Override
+            public boolean wants(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> player,
+                    @Nonnull String blockId, @Nonnull Vector3i pos) {
+                return !intakePlan(store, player, blockId).isEmpty();
+            }
+
+            @Nonnull
+            @Override
+            public List<ItemStack> receive(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> player,
+                    @Nonnull String blockId, @Nonnull Vector3i pos, @Nonnull List<ItemStack> drops) {
+                return intakeReceive(store, player, blockId, drops);
+            }
+        };
+    }
+
+    /**
+     * Where the worker's break of {@code blockId} would go ({@link IntakePlan}). Cost, cheapest question first: a
+     * player with no link and no pile remembered ({@link StationIntakeMemo}) costs two component reads and one map read;
+     * otherwise only the linked pile and the remembered piles of this world are read, each by its block key (never a
+     * scan of the world's sections), each action's {@code Within}, {@code Link} and {@code Waits} read at most once per
+     * {@link StationIntakeMemo#WITHIN_TTL_MS} for the worker. A remembered pile whose chunk is not loaded is kept, never
+     * forgotten for that; one found emptied, gone or another's is forgotten.
+     */
+    @Nonnull
+    private IntakePlan intakePlan(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
+            @Nonnull String blockId) {
+        try {
+            PlayerRef playerRef = store.getComponent(ref, PlayerRef.getComponentType());
+            if (playerRef == null) {
+                return IntakePlan.NONE;
+            }
+            UUID playerUuid = playerRef.getUuid();
+            StationLinkComponent link = linkOf(store, ref);
+            boolean linked = link != null && link.isSet();
+            List<String> remembered = intakeMemo.piles(playerUuid);
+            if (!linked && remembered.isEmpty()) {
+                return IntakePlan.NONE;
+            }
+            World world = store.getExternalData().getWorld();
+            TransformComponent transform = store.getComponent(ref, TransformComponent.getComponentType());
+            if (world == null || transform == null || !BlockStashes.isRegistered()) {
+                return IntakePlan.NONE;
+            }
+            String worldUuid = String.valueOf(playerRef.getWorldUuid());
+            String worldPrefix = StationAnchors.worldPrefix(worldUuid);
+            Vector3d at = transform.getPosition();
+            IntakeTarget linkedTarget = null;
+            LinkWait waiting = null;
+            String linkedKey = null;
+            if (linked && worldUuid.equalsIgnoreCase(link.world())) {
+                linkedKey = StationAnchors.blockKey(worldUuid, link.x(), link.y(), link.z());
+                if (!sectionLoaded(world, link.x(), link.y(), link.z())) {
+                    waiting = linkWaitOf(store, playerRef, playerUuid, link, blockId, linkedKey);
+                } else if (!sessionWorkingAt(linkedKey)) {
+                    // A pile someone works is read by its session alone (a cycle's inputs sit in its ledger, so the
+                    // pile may read empty mid-cycle): it neither takes this break nor ends the link.
+                    StationCustodyClaim claim = custodyClaimAt(world, link.x(), link.y(), link.z());
+                    if (!pileStands(claim, playerUuid, link.station(), link.action())) {
+                        endLink(store, ref, playerRef, link);
+                    } else if (linkReaches(store, playerRef, playerUuid, claim.stationId, claim.actionId)) {
+                        linkedTarget = intakeTargetOf(store, playerRef, playerUuid, claim, blockId, at,
+                                link.x(), link.y(), link.z(), true);
+                    }
+                }
+            }
+            // The linked pile, when it takes this break first, is not offered again as a near one.
+            String takenKey = linkedTarget != null ? linkedKey : null;
+            List<IntakeTarget> near = new ArrayList<>(2);
+            for (String key : remembered) {
+                if (!key.startsWith(worldPrefix) || key.equals(takenKey)) {
+                    continue; // a pile in another world is kept for when they are back there; the linked one is above
+                }
+                int[] c = StationAnchors.parseCoords(key);
+                if (c == null) {
+                    intakeMemo.forget(playerUuid, key);
+                    continue;
+                }
+                if (!sectionLoaded(world, c[0], c[1], c[2])) {
+                    continue; // its chunk is not loaded: kept, never forgotten for that
+                }
+                StationCustodyClaim claim = custodyClaimAt(world, c[0], c[1], c[2]);
+                if (claim == null || claim.totalQuantity() <= 0 || !claim.ownerId.equals(playerUuid)) {
+                    intakeMemo.forget(playerUuid, key); // emptied, gone or not theirs
+                    continue;
+                }
+                IntakeTarget target = intakeTargetOf(store, playerRef, playerUuid, claim, blockId, at,
+                        c[0], c[1], c[2], false);
+                if (target != null) {
+                    near.add(target);
+                }
+            }
+            near.sort(Comparator.comparingDouble(IntakeTarget::distanceSq));
+            return linkedTarget == null && waiting == null && near.isEmpty() ? IntakePlan.NONE
+                    : new IntakePlan(linkedTarget, waiting, near);
+        } catch (Throwable t) {
+            Log.fine("STATION intake read failed: " + t.getMessage());
+            return IntakePlan.NONE;
+        }
+    }
+
+    /**
+     * Does the claim stand as the worker's pile at that station and action: present, holding something and theirs? A
+     * pile emptied, broken, taken over or changed to another station or action does not.
+     */
+    private static boolean pileStands(@Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid,
+            @Nullable String stationId, @Nullable String actionId) {
+        return claim != null && claim.totalQuantity() > 0 && claim.ownerId.equals(playerUuid)
+                && claim.stationId.equalsIgnoreCase(String.valueOf(stationId))
+                && claim.actionId.equalsIgnoreCase(String.valueOf(actionId));
+    }
+
+    /** Is the chunk section holding the block in memory (loaded), so its stash can be read? Never loads one. */
+    private static boolean sectionLoaded(@Nonnull World world, int x, int y, int z) {
+        try {
+            return ChunkSections.at(world.getChunkStore(), x, y, z) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** The worker's saved link, or null when the component is not registered or not attached. */
+    @Nullable
+    private static StationLinkComponent linkOf(@Nonnull ComponentAccessor<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref) {
+        ComponentType<EntityStore, StationLinkComponent> type = StationLinkComponent.getComponentType();
+        return type == null || !ref.isValid() ? null : store.getComponent(ref, type);
+    }
+
+    /**
+     * Does the worker's {@code Link} reach the station's action now (the action authors an intake {@code Link} that
+     * reads 1 or more for them)? Read at most once per {@link StationIntakeMemo#WITHIN_TTL_MS}.
+     */
+    private boolean linkReaches(@Nonnull Store<EntityStore> store, @Nonnull PlayerRef playerRef,
+            @Nonnull UUID playerUuid, @Nullable String stationId, @Nullable String actionId) {
+        StationAsset asset = stationId == null ? null : StationCatalog.getInstance().getStation(stationId);
+        if (asset == null || actionId == null) {
+            return false;
+        }
+        ActionResolver.ResolvedAction action = ActionResolver.resolve(asset, actionId);
+        StationAsset.Work work = action.getWork();
+        StationAsset.Work.Intake intake = work != null ? work.getIntake() : null;
+        return intake != null && intake.getLink() != null && intakeReading(playerUuid,
+                "link|" + asset.getId() + "/" + action.getActionId(), intake.getLink(),
+                () -> pressLookup(store, playerRef, asset, action, null)) > 0;
+    }
+
+    /**
+     * The waiting place for the worker's linked pile whose chunk is not loaded, or null when nothing may wait for it
+     * now: the link does not reach the action, the action's {@code Waits} reads 0, the pile would not take the block's
+     * item even empty, or the worker's place in the queue is full.
+     */
+    @Nullable
+    private LinkWait linkWaitOf(@Nonnull Store<EntityStore> store, @Nonnull PlayerRef playerRef,
+            @Nonnull UUID playerUuid, @Nonnull StationLinkComponent link, @Nonnull String blockId,
+            @Nonnull String linkedKey) {
+        ResourceType<EntityStore, StationIntakeQueue> queueType = StationIntakeQueue.getResourceType();
+        String stationId = link.station();
+        String actionId = link.action();
+        StationAsset asset = stationId == null ? null : StationCatalog.getInstance().getStation(stationId);
+        if (queueType == null || asset == null || actionId == null
+                || !linkReaches(store, playerRef, playerUuid, stationId, actionId)) {
+            return null;
+        }
+        ActionResolver.ResolvedAction action = ActionResolver.resolve(asset, actionId);
+        StationAsset.Work.Intake intake = action.getWork() != null ? action.getWork().getIntake() : null;
+        Custody custody = action.getCustody();
+        if (intake == null || intake.getWaits() == null || custody == null) {
+            return null;
+        }
+        int max = Math.min(custody.effectiveMaxQuantity(), intakeReading(playerUuid,
+                "waits|" + asset.getId() + "/" + action.getActionId(), intake.getWaits(),
+                () -> pressLookup(store, playerRef, asset, action, null)));
+        StationIntakeQueue queue = store.getResource(queueType);
+        if (max <= 0 || queue == null) {
+            return null;
+        }
+        ItemStack probe;
+        try {
+            probe = new ItemStack(blockId, 1);
+        } catch (Throwable t) {
+            return null; // a block with no item of its own drops nothing a pile could take
+        }
+        // Would the pile take the item at all? Read as an empty pile of theirs: its room and contents are read
+        // again, live, when its chunk loads, and what it cannot take then comes back to them.
+        StationCustody.PlacementRoute route = routeStack(custody.effectiveSockets(), null, playerUuid, custody, asset,
+                action, probe, StationCustodyHeap.Allowance.NONE);
+        if (!route.placed()) {
+            return null;
+        }
+        String tellKey = playerUuid + "|" + linkedKey;
+        if (queue.room(playerUuid, link.x(), link.y(), link.z(), asset.getId(), action.getActionId(), max) <= 0) {
+            if (linkFullTold.add(tellKey)) {
+                toast(playerRef, RpgMsg.tr("ui.station.intake.link_full"));
+            }
+            return null;
+        }
+        return new LinkWait(queue, link.x(), link.y(), link.z(), asset.getId(), action.getActionId(), max, tellKey);
+    }
+
+    /** End the worker's link to a pile found gone, saved with them, and tell them once. */
+    private void endLink(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef, @Nonnull StationLinkComponent link) {
+        link.clear();
+        PlayerRecords.changed(store, ref, StationLinkComponent.REGISTRY_ID);
+        toast(playerRef, RpgMsg.tr("ui.station.intake.link_gone"));
+    }
+
+    /** One per-worker intake reading of an action, through the memo's cache (good for its TTL). */
+    private int intakeReading(@Nonnull UUID playerUuid, @Nonnull String key, @Nonnull FactorFormula formula,
+            @Nonnull Supplier<FactorLookup> lookup) {
+        long now = System.currentTimeMillis();
+        Integer cached = intakeMemo.cachedWithin(playerUuid, key, now);
+        if (cached != null) {
+            return cached;
+        }
+        int value = countOf(formula, lookup.get());
+        intakeMemo.putWithin(playerUuid, key, value, now);
+        return value;
+    }
+
+    /** Workers already told their linked pile's queue is full, by worker and pile, until it drains. */
+    private final Set<String> linkFullTold = ConcurrentHashMap.newKeySet();
+
+    /** Workers already told this login that their linked pile is not loaded and what it takes waits for it. */
+    private final Set<String> linkWaitTold = ConcurrentHashMap.newKeySet();
+
+    /** The per-player intake memo: loaded piles at intake actions and each action's cached {@code Within}. */
+    private final StationIntakeMemo intakeMemo = new StationIntakeMemo();
+
+    /**
+     * Remember the pile at {@code blockKey} for {@code playerUuid} when {@code action} authors an intake, called when
+     * they load it or press a pile of theirs (so a restart rebuilds the memo at the first press). Nothing otherwise.
+     */
+    private void intakeRemember(@Nonnull UUID playerUuid, @Nonnull String blockKey,
+            @Nonnull ActionResolver.ResolvedAction action) {
+        StationAsset.Work work = action.getWork();
+        if (work != null && work.getIntake() != null) {
+            intakeMemo.remember(playerUuid, blockKey);
+        }
+    }
+
+    /** Drop everything the intake remembered of a player who left, and the lines told them this login. */
+    public void intakeForget(@Nonnull UUID playerUuid) {
+        intakeMemo.forgetPlayer(playerUuid);
+        String prefix = playerUuid + "|";
+        linkWaitTold.removeIf(key -> key.startsWith(prefix));
+        linkFullTold.removeIf(key -> key.startsWith(prefix));
+    }
+
+    /**
+     * One claim as an intake target for the worker's break of {@code blockId}, or null when it takes none. A pile
+     * {@code Within} reaches ({@code anyDistance} false) must stand within the action's reading for them; the linked
+     * pile ({@code anyDistance} true, its {@code Link} already read) may stand anywhere.
+     */
+    @Nullable
+    private IntakeTarget intakeTargetOf(@Nonnull Store<EntityStore> store, @Nonnull PlayerRef playerRef,
+            @Nonnull UUID playerUuid, @Nonnull StationCustodyClaim claim, @Nonnull String blockId,
+            @Nonnull Vector3d at, int x, int y, int z, boolean anyDistance) {
+        StationAsset asset = StationCatalog.getInstance().getStation(claim.stationId);
+        if (asset == null) {
+            return null;
+        }
+        ActionResolver.ResolvedAction action = ActionResolver.resolve(asset, claim.actionId);
+        StationAsset.Work work = action.getWork();
+        StationAsset.Work.Intake intake = work != null ? work.getIntake() : null;
+        Custody custody = action.getCustody();
+        if (intake == null || custody == null || (!anyDistance && intake.getWithin() == null)) {
+            return null;
+        }
+        double dx = x + 0.5 - at.x;
+        double dy = y + 0.5 - at.y;
+        double dz = z + 0.5 - at.z;
+        if (!anyDistance) {
+            int within = Math.min(INTAKE_SCAN_MAX, intakeReading(playerUuid, claim.stationId + "/" + claim.actionId,
+                    intake.getWithin(), () -> pressLookup(store, playerRef, asset, action, null)));
+            if (within <= 0 || Math.abs(dx) > within || Math.abs(dy) > within || Math.abs(dz) > within) {
+                return null;
+            }
+        }
+        List<Custody.ResolvedSocket> sockets = custody.effectiveSockets();
+        ItemStack probe;
+        try {
+            probe = new ItemStack(blockId, 1);
+        } catch (Throwable t) {
+            return null; // a block with no item of its own drops nothing a pile could take
+        }
+        StationCustody.PlacementRoute route = routeStack(sockets, claim, playerUuid, custody, asset, action, probe,
+                StationCustodyHeap.Allowance.NONE);
+        return route.placed() ? new IntakeTarget(claim, asset, action, custody, sockets, dx * dx + dy * dy + dz * dz)
+                : null;
+    }
+
+    /**
+     * Put what the worker's piles will take of {@code drops} into them in {@link IntakePlan}'s order (each stack through
+     * the placement router's own acceptance, owner rule and room), keep what their linked pile not loaded may hold
+     * waiting in the world's queue, and answer the rest. A stack counts into exactly one place: a pile's tally, the
+     * queue, or the returned list.
+     */
+    @Nonnull
+    private List<ItemStack> intakeReceive(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
+            @Nonnull String blockId, @Nonnull List<ItemStack> drops) {
+        IntakePlan plan = intakePlan(store, ref, blockId);
+        PlayerRef playerRef = store.getComponent(ref, PlayerRef.getComponentType());
+        if (plan.isEmpty() || playerRef == null) {
+            return drops;
+        }
+        UUID playerUuid = playerRef.getUuid();
+        List<ItemStack> left = drops;
+        try {
+            if (plan.linked() != null) {
+                left = intoPile(plan.linked(), playerUuid, left);
+            }
+            if (plan.waiting() != null && !left.isEmpty()) {
+                left = intoWaiting(plan.waiting(), playerUuid, playerRef, left);
+            }
+            for (IntakeTarget target : plan.near()) {
+                if (left.isEmpty()) {
+                    break;
+                }
+                left = intoPile(target, playerUuid, left);
+            }
+        } catch (Throwable t) {
+            // Never let a throw reach the library: it would pass the offered drops on whole, counting again what a
+            // pile or the queue already took. What stands in left is exactly what nothing took.
+            Log.warn("STATION intake stopped: " + t.getMessage());
+        }
+        return left;
+    }
+
+    /**
+     * Put what the pile takes of {@code stacks} into it for {@code playerUuid} (each stack through the placement
+     * router's own acceptance, owner rule and room, the pile's own press size limiting each add) and answer the rest.
+     * What was added stays added if a step throws, and only the rest is answered.
+     */
+    @Nonnull
+    private static List<ItemStack> intoPile(@Nonnull IntakeTarget target, @Nonnull UUID playerUuid,
+            @Nonnull List<ItemStack> stacks) {
+        List<ItemStack> left = new ArrayList<>(stacks.size());
+        for (ItemStack stack : stacks) {
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            int remaining = stack.getQuantity();
+            try {
+                for (int n = 0; n < 256 && remaining > 0; n++) {
+                    ItemStack offer = remaining == stack.getQuantity() ? stack : stack.withQuantity(remaining);
+                    StationCustody.PlacementRoute route = routeStack(target.sockets(), target.claim(), playerUuid,
+                            target.custody(), target.asset(), target.action(), offer,
+                            StationCustodyHeap.Allowance.NONE);
+                    if (!route.placed()) {
+                        break;
+                    }
+                    int moved = Math.min(route.quantity(), remaining);
+                    target.claim().addTo(route.socket().id(), playerUuid, stack.getItemId(), moved);
+                    remaining -= moved; // counted out the moment it is in the pile, before anything else can throw
+                    target.claim().markDirty();
+                }
+            } catch (Throwable t) {
+                Log.warn("STATION intake stopped mid-stack: " + t.getMessage());
+            }
+            if (remaining > 0) {
+                left.add(remaining == stack.getQuantity() ? stack : stack.withQuantity(remaining));
+            }
+        }
+        return left;
+    }
+
+    /**
+     * Keep what may wait of {@code stacks} for the worker's linked pile not loaded (plain stacks only, up to its
+     * waiting room) and answer the rest. Tells them once a login that their pile is not loaded and the items wait, and
+     * once (until the queue drains) when it is full.
+     */
+    @Nonnull
+    private List<ItemStack> intoWaiting(@Nonnull LinkWait wait, @Nonnull UUID playerUuid,
+            @Nonnull PlayerRef playerRef, @Nonnull List<ItemStack> stacks) {
+        List<ItemStack> left = new ArrayList<>(stacks.size());
+        boolean kept = false;
+        for (ItemStack stack : stacks) {
+            if (stack == null || stack.isEmpty()) {
+                continue;
+            }
+            int keep = 0;
+            ItemStack rest = stack;
+            try {
+                if (isPlainStack(stack)) {
+                    keep = Math.min(stack.getQuantity(), wait.queue().room(playerUuid, wait.x(), wait.y(), wait.z(),
+                            wait.stationId(), wait.actionId(), wait.max()));
+                    // The rest is made before anything is kept, so a throw keeps nothing and the stack passes on whole.
+                    rest = keep <= 0 ? stack : keep < stack.getQuantity() ? stack.withQuantity(stack.getQuantity() - keep)
+                            : null;
+                    if (keep > 0) {
+                        wait.queue().add(playerUuid, wait.x(), wait.y(), wait.z(), wait.stationId(), wait.actionId(),
+                                stack.getItemId(), keep, wait.max());
+                    }
+                }
+            } catch (Throwable t) {
+                Log.warn("STATION intake could not keep a stack waiting: " + t.getMessage());
+                keep = 0;
+                rest = stack;
+            }
+            kept |= keep > 0;
+            if (rest != null) {
+                left.add(rest);
+            }
+        }
+        try {
+            if (kept && linkWaitTold.add(wait.tellKey())) {
+                toast(playerRef, RpgMsg.tr("ui.station.intake.link_waiting"));
+            }
+            if (!left.isEmpty() && wait.queue().room(playerUuid, wait.x(), wait.y(), wait.z(), wait.stationId(),
+                    wait.actionId(), wait.max()) <= 0 && linkFullTold.add(wait.tellKey())) {
+                toast(playerRef, RpgMsg.tr("ui.station.intake.link_full"));
+            }
+        } catch (Throwable t) {
+            Log.fine("STATION intake line failed: " + t.getMessage());
+        }
+        return left;
+    }
+
+    /**
+     * A stack the queue can keep as an item id and a count alone: no metadata and its durability whole, so the one
+     * made again from those when it leaves the queue is the very same stack.
+     */
+    private static boolean isPlainStack(@Nonnull ItemStack stack) {
+        Set<String> metadata = ItemReadings.metadataKeys(stack); // null: cannot tell, so not plain
+        return metadata != null && metadata.isEmpty() && stack.getDurability() == stack.getMaxDurability();
+    }
+
+    /**
+     * {@code Work.Intake.Link} at a hand load: when the action authors a {@code Link} that reads 1 or more for the
+     * loader, the pile they just loaded becomes their linked pile (saved with them), and a link that moved is told at
+     * the pile, with how to move or end it. Never throws.
+     */
+    private void intakeLinkOnLoad(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
+            @Nonnull PlayerRef playerRef, @Nonnull StationAsset asset, @Nonnull ActionResolver.ResolvedAction action,
+            int blockX, int blockY, int blockZ) {
+        try {
+            StationAsset.Work work = action.getWork();
+            StationAsset.Work.Intake intake = work != null ? work.getIntake() : null;
+            if (intake == null || intake.getLink() == null || playerRef.getWorldUuid() == null
+                    || countOf(intake.getLink(), pressLookup(store, playerRef, asset, action, null)) <= 0) {
+                return;
+            }
+            StationLinkComponent link = linkOf(store, ref);
+            if (link == null) {
+                return;
+            }
+            if (link.linkTo(String.valueOf(playerRef.getWorldUuid()), blockX, blockY, blockZ, asset.getId(),
+                    action.getActionId())) {
+                PlayerRecords.changed(store, ref, StationLinkComponent.REGISTRY_ID);
+                toast(playerRef, RpgMsg.tr("ui.station.intake.linked"));
+            }
+        } catch (Throwable t) {
+            Log.fine("STATION intake link failed: " + t.getMessage());
+        }
+    }
+
+    // ==================== the intake queue: what waits for a linked pile, delivered when its chunk loads ==========
+
+    /** When each world's queue pass may next run (wall-clock ms), on the unattended pass's interval; evicted with the world. */
+    private final ConcurrentHashMap<World, Long> intakeQueueNextRunAtMs = new ConcurrentHashMap<>();
+
+    /**
+     * The per-world queue pass, riding the frame drain beside the unattended pass and on its interval: every entry of
+     * this world's saved {@link StationIntakeQueue} whose pile's chunk is loaded is delivered. What its pile takes goes
+     * into it for its worker (a pile that stands as theirs at the station and action it was sent to, through the
+     * placement router, as a break's drops would); what it cannot take, or all of it when the pile is gone, comes back
+     * to the worker, into their bag and at their feet past that, once they are in this world, told once; until then it
+     * keeps waiting, saved. Never throws into the drain.
+     */
+    private void tickIntakeQueue(@Nonnull World world, @Nonnull Store<EntityStore> store,
+            @Nonnull CommandBuffer<EntityStore> commandBuffer) {
+        try {
+            ResourceType<EntityStore, StationIntakeQueue> type = StationIntakeQueue.getResourceType();
+            if (type == null || !BlockStashes.isRegistered()) {
+                return;
+            }
+            long now = System.currentTimeMillis();
+            Long next = intakeQueueNextRunAtMs.get(world);
+            if (next != null && now < next) {
+                return;
+            }
+            RpgStationsSettingsAsset.Limits l = limits();
+            intakeQueueNextRunAtMs.put(world, now + (l != null ? l.effectiveUnattendedIntervalMs()
+                    : RpgStationsSettingsAsset.Limits.DEFAULT_UNATTENDED_INTERVAL_MS));
+            StationIntakeQueue queue = store.getResource(type);
+            if (queue == null || queue.isEmpty()) {
+                return;
+            }
+            for (StationIntakeQueue.Waiting waiting : queue.entries()) {
+                if (sectionLoaded(world, waiting.x, waiting.y, waiting.z)) {
+                    deliverWaiting(world, store, commandBuffer, waiting);
+                }
+            }
+            queue.removeEmpty();
+        } catch (Throwable t) {
+            Log.warn("STATION intake queue pass failed: " + t.getMessage());
+        }
+    }
+
+    /**
+     * One entry whose pile's chunk is loaded: into the pile what it takes, back to the worker what it does not once
+     * they are in this world. Each item leaves the entry only for the place it lands, so nothing is counted twice and
+     * nothing is lost if a step throws.
+     */
+    private void deliverWaiting(@Nonnull World world, @Nonnull Store<EntityStore> store,
+            @Nonnull CommandBuffer<EntityStore> commandBuffer, @Nonnull StationIntakeQueue.Waiting waiting) {
+        UUID owner = waiting.ownerId();
+        if (owner == null) {
+            return;
+        }
+        String blockKey = StationAnchors.blockKey(String.valueOf(worldUuidOf(world)), waiting.x, waiting.y, waiting.z);
+        if (sessionWorkingAt(blockKey)) {
+            return; // a pile someone works is its session's (it may read empty mid-cycle): it keeps waiting
+        }
+        StationCustodyClaim claim = custodyClaimAt(world, waiting.x, waiting.y, waiting.z);
+        IntakeTarget target = pileStands(claim, owner, waiting.station, waiting.action) ? pileTargetOf(claim) : null;
+        if (target != null) {
+            for (Map.Entry<String, Integer> item : new ArrayList<>(waiting.items().entrySet())) {
+                List<ItemStack> offered = stacksOf(item.getKey(), item.getValue());
+                if (offered.isEmpty()) {
+                    continue; // an item no pack loads now: it keeps waiting
+                }
+                int left = quantityOf(intoPile(target, owner, offered));
+                waiting.take(item.getKey(), item.getValue() - left);
+            }
+        }
+        String tellKey = owner + "|" + blockKey;
+        if (waiting.isEmpty()) {
+            linkFullTold.remove(tellKey);
+            return;
+        }
+        Ref<EntityStore> ownerRef = playerRefIn(store, owner);
+        TransformComponent transform = ownerRef == null ? null
+                : store.getComponent(ownerRef, TransformComponent.getComponentType());
+        if (transform == null) {
+            return; // they are not in this world: it keeps waiting, saved, for when they are
+        }
+        Vector3d feet = transform.getPosition();
+        int bx = (int) Math.floor(feet.x);
+        int by = (int) Math.floor(feet.y) - 1;
+        int bz = (int) Math.floor(feet.z);
+        int back = 0;
+        for (Map.Entry<String, Integer> item : new ArrayList<>(waiting.items().entrySet())) {
+            List<ItemStack> stacks = stacksOf(item.getKey(), item.getValue());
+            if (stacks.isEmpty()) {
+                continue;
+            }
+            waiting.take(item.getKey(), item.getValue());
+            handBackToOwner(commandBuffer, store, ownerRef, stacks, bx, by, bz);
+            back += quantityOf(stacks);
+        }
+        linkFullTold.remove(tellKey);
+        PlayerRef playerRef = store.getComponent(ownerRef, PlayerRef.getComponentType());
+        if (back > 0 && playerRef != null) {
+            toast(playerRef, RpgMsg.tr("ui.station.intake.link_back", back));
+        }
+    }
+
+    /** The pile as an intake target with no distance (its station, action and custody read from the claim), or null. */
+    @Nullable
+    private static IntakeTarget pileTargetOf(@Nonnull StationCustodyClaim claim) {
+        StationAsset asset = StationCatalog.getInstance().getStation(claim.stationId);
+        if (asset == null) {
+            return null;
+        }
+        ActionResolver.ResolvedAction action = ActionResolver.resolve(asset, claim.actionId);
+        Custody custody = action.getCustody();
+        return custody == null ? null
+                : new IntakeTarget(claim, asset, action, custody, custody.effectiveSockets(), 0.0);
+    }
+
+    /** The worker's entity in this world's store, or null when they are offline, elsewhere or between worlds. */
+    @Nullable
+    private static Ref<EntityStore> playerRefIn(@Nonnull Store<EntityStore> store, @Nonnull UUID player) {
+        try {
+            PlayerRef playerRef = Universe.get().getPlayer(player);
+            Ref<EntityStore> ref = playerRef == null ? null : playerRef.getReference();
+            return ref != null && ref.isValid() && ref.getStore() == store ? ref : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * {@code count} of {@code itemId} as plain stacks of at most the item's own stack size; empty when no pack loads
+     * the item now (it then keeps waiting rather than being lost).
+     */
+    @Nonnull
+    private static List<ItemStack> stacksOf(@Nonnull String itemId, int count) {
+        List<ItemStack> out = new ArrayList<>();
+        try {
+            Item item = Item.getAssetMap().getAsset(itemId);
+            if (item == null || count <= 0) {
+                return out;
+            }
+            int size = Math.max(1, item.getMaxStack());
+            for (int left = count; left > 0; left -= size) {
+                out.add(new ItemStack(itemId, Math.min(size, left)));
+            }
+        } catch (Throwable t) {
+            Log.fine("STATION intake queue could not make '" + itemId + "': " + t.getMessage());
+            out.clear();
+        }
+        return out;
+    }
+
+    private static int quantityOf(@Nonnull List<ItemStack> stacks) {
+        int n = 0;
+        for (ItemStack stack : stacks) {
+            n += stack == null ? 0 : stack.getQuantity();
+        }
+        return n;
+    }
+
+    /**
+     * What this presser may heap at this action ({@code Work.Heap}): the most pieces a single-item socket holds and the
+     * highest quality a further piece may carry, both read of the presser here. {@link StationCustodyHeap.Allowance#NONE}
+     * when the action authors no heap or the presser's maximum reads 1 or less.
+     */
+    @Nonnull
+    private static StationCustodyHeap.Allowance heapAllowanceOf(@Nonnull Store<EntityStore> store,
+            @Nonnull PlayerRef playerRef, @Nonnull StationAsset asset, @Nonnull ActionResolver.ResolvedAction action) {
+        StationAsset.Work work = action.getWork();
+        StationAsset.Work.Heap heap = work != null ? work.getHeap() : null;
+        if (heap == null || heap.getMax() == null) {
+            return StationCustodyHeap.Allowance.NONE;
+        }
+        FactorLookup lookup = pressLookup(store, playerRef, asset, action, null);
+        int max = countOf(heap.getMax(), lookup);
+        if (max <= 1) {
+            return StationCustodyHeap.Allowance.NONE;
+        }
+        Double qualityMax = heap.getQualityMax() != null ? (double) countOf(heap.getQualityMax(), lookup) : null;
+        return new StationCustodyHeap.Allowance(max, qualityMax);
+    }
+
+    /** The most further pieces one load-all press places (an anti-runaway ceiling, not a balance knob). */
+    private static final int LOAD_ALL_MAX_PIECES = 64;
+
+    /**
+     * {@code Work.LoadAll}, after a crouched press placed a piece: go on placing the presser's next accepted piece from
+     * their bag, one {@link #placeIntoCustody} each (the same press size, room and owner rules, the same removal
+     * transaction, the same metadata-keeping stash for a single-item socket), while the custody has room and a piece
+     * at or under the presser's {@code QualityMax} is left. Returns how many more it placed.
+     *
+     * <p><b>Where each piece goes.</b> Out of its bag slot and into a socket's pile in one call, the removal's own
+     * transaction moving exactly the quantity placed, so no piece is in both; a piece with no room left stays in the
+     * bag; nothing is placed but through the same route a plain press takes, on the world thread inside the one press,
+     * so no logout, unload or other player's press lands between pieces.
+     */
+    private int loadAll(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
+            @Nonnull CommandBuffer<EntityStore> commandBuffer, @Nonnull World world, @Nonnull String blockKey,
+            @Nonnull UUID playerUuid, @Nonnull PlayerRef playerRef, @Nonnull StationAsset asset,
+            @Nonnull ActionResolver.ResolvedAction action, @Nonnull Custody custody,
+            @Nonnull List<Custody.ResolvedSocket> sockets, int blockX, int blockY, int blockZ) {
+        StationAsset.Work work = action.getWork();
+        StationAsset.Work.LoadAll loadAll = work != null ? work.getLoadAll() : null;
+        if (loadAll == null || loadAll.getQualityMax() == null) {
+            return 0;
+        }
+        int qualityMax = countOf(loadAll.getQualityMax(), pressLookup(store, playerRef, asset, action, null));
+        if (qualityMax <= 0) {
+            return 0;
+        }
+        Predicate<ItemStack> withinQuality = stack -> {
+            Double quality = ItemReadings.quality(stack);
+            return quality != null && quality <= qualityMax;
+        };
+        StationCustodyHeap.Allowance heapAllowance = heapAllowanceOf(store, playerRef, asset, action);
+        int placed = 0;
+        for (int n = 0; n < LOAD_ALL_MAX_PIECES; n++) {
+            StationCustodyClaim claim = custodyClaimAt(world, blockX, blockY, blockZ);
+            if (claim != null && claim.totalQuantity() >= custody.effectiveMaxQuantity() && !heapAllowance.heaps()) {
+                break;
+            }
+            InventoryMatch found = findFirstCustodyMatchInInventory(store, ref, custody, sockets, asset, action,
+                    (short) -1, claim, playerUuid, heapAllowance, withinQuality);
+            if (found == null) {
+                break;
+            }
+            int moved = placeIntoCustody(store, ref, commandBuffer, world, blockKey, playerUuid, asset.getId(),
+                    action.getActionId(), found.container(), found.slot(), found.stack(), custody, found.socket(),
+                    heapAllowance, blockX, blockY, blockZ);
+            if (moved <= 0) {
+                break;
+            }
+            placed++;
+        }
+        return placed;
+    }
+
+    /** As the plain scan, taking only stacks {@code also} accepts as well (a load-all press's quality ceiling). */
+    @Nullable
+    private static InventoryMatch findFirstCustodyMatchInInventory(@Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ref, @Nonnull Custody custody,
+            @Nonnull List<Custody.ResolvedSocket> sockets, @Nonnull StationAsset asset,
+            @Nonnull ActionResolver.ResolvedAction action, short skipSlot,
+            @Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid,
+            @Nonnull StationCustodyHeap.Allowance heap, @Nonnull Predicate<ItemStack> also) {
         try {
             CombinedItemContainer combined =
                     InventoryComponent.getCombined(store, ref, InventoryComponent.HOTBAR_STORAGE_BACKPACK);
@@ -7180,11 +8166,11 @@ public final class StationService {
                     continue;
                 }
                 ItemStack stack = combined.getItemStack(slot);
-                if (ItemStack.isEmpty(stack)) {
+                if (ItemStack.isEmpty(stack) || !also.test(stack)) {
                     continue;
                 }
                 StationCustody.PlacementRoute route =
-                        routeStack(sockets, claim, playerUuid, custody, asset, action, stack);
+                        routeStack(sockets, claim, playerUuid, custody, asset, action, stack, heap);
                 if (route.placed()) {
                     return new InventoryMatch(combined, slot, stack, route.socket());
                 }
@@ -7236,7 +8222,7 @@ public final class StationService {
             @Nonnull UUID playerUuid, @Nonnull String stationId, @Nonnull String actionId,
             @Nonnull ItemContainer sourceContainer, short sourceSlot, @Nonnull ItemStack matchedStack,
             @Nonnull Custody custody, @Nonnull Custody.ResolvedSocket socket,
-            int blockX, int blockY, int blockZ) {
+            @Nonnull StationCustodyHeap.Allowance heap, int blockX, int blockY, int blockZ) {
         String itemId = matchedStack.getItemId();
         if (itemId == null || itemId.isBlank()) {
             return 0;
@@ -7246,6 +8232,14 @@ public final class StationService {
         int blockTotal = claim != null ? claim.totalQuantity() : 0;
         int moveCount = StationCustody.placeableQuantity(pileTotal, blockTotal, matchedStack.getQuantity(),
                 socket.maxQuantity(), custody.effectiveMaxQuantity(), socket.placePerPress());
+        // A heap (Work.Heap): the socket is full of its first piece, but a placer who may heap adds a further piece
+        // of the very same item beside it, one piece a press, taking no block room.
+        boolean heapPiece = false;
+        if (moveCount <= 0 && claim != null && StationCustody.heapPieceFits(heap, claim, socket,
+                claim.items(socket.id()), pileTotal, itemId, ItemReadings.quality(matchedStack))) {
+            moveCount = 1;
+            heapPiece = true;
+        }
         if (moveCount <= 0) {
             return 0;
         }
@@ -7272,7 +8266,11 @@ public final class StationService {
             return 0;
         }
         claim.addTo(socket.id(), playerUuid, itemId, moveCount);
-        if (socket.maxQuantity() == 1 && movedStack != null) {
+        if (heapPiece) {
+            if (movedStack != null) {
+                claim.addHeapStack(socket.id(), movedStack);
+            }
+        } else if (socket.maxQuantity() == 1 && movedStack != null) {
             claim.setUniqueStack(socket.id(), movedStack);
         }
         claim.markDirty();
@@ -8578,6 +9576,12 @@ public final class StationService {
                 }
                 respawnDisplayIfMissing(claim, blockKey, commandBuffer);
                 healRestingState(world, claim, blockKey);
+                // The pile's owner hears that it ran dry, when this settle worked its last input.
+                if (conversions != null) {
+                    StationAsset.Conversion[] rows = conversions;
+                    StationNotices.ranDry(world, claim, id -> StationCustody.matchesAnyConversionInput(rows, id,
+                            liveResourceTypeIdsOf(id), liveRawTagsOf(id)), commandBuffer);
+                }
             }
             // ONE dirty mark, and only for a TRANSFORM. A clock-only stamp (the first anchor, or
             // a forfeited no-work backlog) stays best-effort in the loaded section instead: it is
@@ -8814,6 +9818,7 @@ public final class StationService {
         for (Map.Entry<String, Integer> e : result.getFoundItems().entrySet()) {
             notifyLuckyFind(playerRef, e.getKey(), e.getValue());
         }
+        StationFinds.record(store, ref, result);
         for (String cue : result.getCues()) {
             playPresentationAt(world, playerRef, ref, claimActionMoment(claim, cue),
                     claim.blockX, claim.blockY, claim.blockZ);
@@ -8931,7 +9936,7 @@ public final class StationService {
      * (the gathered pile's unique stack, else a bare stack of what it settled).
      */
     @Nonnull
-    private static FactorContext buildGatherFactorContext(@Nonnull Store<EntityStore> store,
+    static FactorContext buildGatherFactorContext(@Nonnull Store<EntityStore> store,
             @Nonnull PlayerRef playerRef, @Nonnull UUID playerId, @Nonnull String stationId,
             @Nullable String actionTarget, @Nonnull ActionResolver.ResolvedAction action,
             @Nonnull Player player, int cycleIndex, @Nullable ItemStack item) {
@@ -9033,7 +10038,13 @@ public final class StationService {
         }
     }
 
-    /** Live {@code ItemResourceType} family ids for {@code itemId} ({@code []} when unresolvable). */
+    /**
+     * Live {@code ItemResourceType} family ids for {@code itemId} ({@code []} when unresolvable): the ones its own
+     * asset names, then the ones a resource alias file adds ({@link ResourceAliasCatalog}). The ONE funnel every
+     * custody acceptance, selection and drain reads an item's families through (the bag route's own resource check
+     * does not), so an aliased item is taken and consumed as a
+     * member of the family it counts as, once.
+     */
     @Nonnull
     static String[] liveResourceTypeIdsOf(@Nullable String itemId) {
         if (itemId == null || itemId.isBlank()) {
@@ -9044,12 +10055,17 @@ public final class StationService {
             return new String[0];
         }
         ItemResourceType[] types = item.getResourceTypes();
-        if (types == null || types.length == 0) {
+        int own = types == null ? 0 : types.length;
+        List<String> extra = ResourceAliasCatalog.getInstance().extraTypesOf(itemId);
+        if (own == 0 && extra.isEmpty()) {
             return new String[0];
         }
-        String[] out = new String[types.length];
-        for (int i = 0; i < types.length; i++) {
+        String[] out = new String[own + extra.size()];
+        for (int i = 0; i < own; i++) {
             out[i] = types[i] != null ? types[i].id : null;
+        }
+        for (int i = 0; i < extra.size(); i++) {
+            out[own + i] = extra.get(i);
         }
         return out;
     }
@@ -9128,7 +10144,7 @@ public final class StationService {
      * item (the item factors answer null there, and a condition over them fails closed).
      */
     @Nullable
-    private static ItemStack gatePiece(@Nullable StationCustodyClaim claim,
+    static ItemStack gatePiece(@Nullable StationCustodyClaim claim,
             @Nonnull ActionResolver.ResolvedAction action) {
         Custody custody = action.getCustody();
         if (custody == null || claim == null) {
@@ -9220,6 +10236,29 @@ public final class StationService {
     @Nullable
     static String liveQualityOf(@Nullable ItemStack stack) {
         return ItemReadings.qualityId(stack);
+    }
+
+    /**
+     * Whether a piece is no gear, or one the protect-list files in scope at {@code stationId}'s action
+     * {@code actionId} refuse: the same two words a station's placement routing asks, for a caller that takes a piece
+     * without a station (the field salvage page). Gear is an item with a weapon, armor or tool group, or the
+     * {@code Utility} type tag.
+     */
+    public static boolean refusedAsGear(@Nonnull String stationId, @Nonnull String actionId,
+            @Nullable ItemStack stack) {
+        if (ItemStack.isEmpty(stack)) {
+            return true;
+        }
+        String itemId = stack.getItemId();
+        String function = liveFunctionOf(itemId);
+        Map<String, String[]> tags = liveRawTagsOf(itemId);
+        String[] types = tags.get("Type");
+        boolean utility = types != null && Arrays.stream(types).anyMatch("Utility"::equalsIgnoreCase);
+        if (function == null && !utility) {
+            return true;
+        }
+        return ProtectListCatalog.getInstance().protects(stationId, actionId, itemId, liveResourceTypeIdsOf(itemId),
+                tags, function, liveQualityOf(stack));
     }
 
     /**

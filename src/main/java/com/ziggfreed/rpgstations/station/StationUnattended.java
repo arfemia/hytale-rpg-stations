@@ -342,6 +342,7 @@ final class StationUnattended {
             List<PileDrain> drains = new ArrayList<>(drainedBySocket.size());
             for (Map.Entry<String, Map<String, Integer>> drained : drainedBySocket.entrySet()) {
                 if (!drained.getValue().isEmpty()) {
+                    claim.takeHeapDrained(drained.getKey()); // a heap's consumed further stacks go with the settle
                     drains.add(new PileDrain(drained.getKey(), drained.getValue(),
                             claim.takeUniqueIfDrained(drained.getKey())));
                 }

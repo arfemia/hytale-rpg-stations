@@ -5,6 +5,7 @@ import java.util.function.BiFunction;
 
 import org.junit.jupiter.api.Test;
 
+import com.ziggfreed.common.factor.FactorCondition;
 import com.ziggfreed.common.factor.FactorFormula;
 import com.ziggfreed.rpgstations.asset.ContributionScale;
 
@@ -116,6 +117,40 @@ public class ContributionScalingTest {
         ContributionScale s = scale(new FactorFormula.Term[] {AXIS}, ContributionScale.Floor.of(1.0, null));
         assertEquals(ContributionScale.NEUTRAL_SCALE,
                 ContributionScaling.multiplier(s, lookup(Map.of("fixture:axis", 5.0))));
+    }
+
+    // ==================== A floor's own Conditions (the soft gate) ====================
+
+    private static final FactorCondition[] SKILL_AT_LEAST_10 = {FactorCondition.of("fixture:skill", null, 10.0, null)};
+    private static final FactorCondition[] SKILL_AT_LEAST_25 = {FactorCondition.of("fixture:skill", null, 25.0, null)};
+
+    @Test
+    void aFloorWhoseConditionsFail_isPassedOverForTheNextFloorDownTheWorkerReaches() {
+        ContributionScale s = scale(new FactorFormula.Term[] {AXIS},
+                ContributionScale.Floor.of(10.0, 1.5, SKILL_AT_LEAST_10),
+                ContributionScale.Floor.of(20.0, 2.0, SKILL_AT_LEAST_25));
+
+        assertEquals(2.0, ContributionScaling.multiplier(s, lookup(Map.of("fixture:axis", 25.0, "fixture:skill", 30.0))));
+        assertEquals(1.5, ContributionScaling.multiplier(s, lookup(Map.of("fixture:axis", 25.0, "fixture:skill", 12.0))),
+                "the top floor's value is reached but its bound is not, so the floor below pays");
+        assertEquals(ContributionScale.NEUTRAL_SCALE,
+                ContributionScaling.multiplier(s, lookup(Map.of("fixture:axis", 25.0, "fixture:skill", 5.0))),
+                "no floor's bound passes, so the ladder is neutral");
+    }
+
+    @Test
+    void anUnanswerableConditionFailsClosed_soAFloorAskingAnUnknownReadingIsNeverReached() {
+        ContributionScale s = scale(new FactorFormula.Term[] {AXIS},
+                ContributionScale.Floor.of(1.0, 3.0, SKILL_AT_LEAST_10));
+        assertEquals(ContributionScale.NEUTRAL_SCALE,
+                ContributionScaling.multiplier(s, lookup(Map.of("fixture:axis", 5.0))));
+    }
+
+    @Test
+    void aFloorAskingNoConditions_asksOnlyItsMin() {
+        ContributionScale s = scale(new FactorFormula.Term[] {AXIS},
+                ContributionScale.Floor.of(1.0, 3.0, new FactorCondition[0]));
+        assertEquals(3.0, ContributionScaling.multiplier(s, lookup(Map.of("fixture:axis", 5.0))));
     }
 
     @Test

@@ -1,0 +1,14 @@
+// One section heading of the station page (appended into #RpgStationPageList by RpgStationPage#build): the kit's
+// section label, one line, with a gap above it. The page fills #Text through .TextSpans.
+
+$ZX = "../Common/ZigText.ui";
+
+Group #RpgStationPageHead {
+  Anchor: (Width: 596, Height: 32, Top: 10, Bottom: 4);
+
+  Label #Text {
+    Text: "";
+    Anchor: (Width: 596, Height: 28);
+    Style: $ZX.@ZigSectionLabelStyle;
+  }
+}

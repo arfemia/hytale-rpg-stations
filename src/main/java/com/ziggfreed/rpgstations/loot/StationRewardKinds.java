@@ -23,6 +23,8 @@ import com.ziggfreed.rpgstations.asset.EffectRef;
  *       <td>posts a ONE-SHOT amount on the cycle-completed event, verbatim and unscaled</td></tr>
  *   <tr><td>{@code rpgstations:output_items}</td><td>{@code Count}</td>
  *       <td>adds fractional extra units of the cycle's OWN primary output</td></tr>
+ *   <tr><td>{@code rpgstations:input_refund}</td><td>{@code Share}</td>
+ *       <td>hands back a share of the cycle's committed stackable input to the worker, never a socket's own piece</td></tr>
  * </table>
  *
  * <h2>Registered once, collected by the pass</h2>
@@ -61,6 +63,9 @@ public final class StationRewardKinds {
     /** {@code {"Count": "1.5"}} - extra units of the cycle's own primary output. */
     public static final String KIND_OUTPUT_ITEMS = "rpgstations:output_items";
 
+    /** {@code {"Share": "1"}} - a share of what the cycle used up, handed back to the worker. */
+    public static final String KIND_INPUT_REFUND = "rpgstations:input_refund";
+
     private StationRewardKinds() {
     }
 
@@ -78,6 +83,14 @@ public final class StationRewardKinds {
 
         /** A fractional amount of the cycle's own primary output to add to the pass tally. */
         void outputItems(double count);
+
+        /**
+         * A share (0 to 1) of what the cycle used up to hand back to the worker: the pass sums its shares, held at 1,
+         * and the session gives back that share of its last committed input. Default: dropped, for a sink that keeps
+         * no input.
+         */
+        default void inputRefund(double share) {
+        }
 
         /**
          * True while the pass can still carry a cycle-scoped grant. A completion-trigger pass fires
@@ -126,7 +139,22 @@ public final class StationRewardKinds {
             });
 
     /**
-     * Register the three station kinds into {@code kinds} under {@link #OWNER}. The plugin hands it
+     * {@code rpgstations:input_refund}: a share of what the cycle used up comes back to the worker (its stackable
+     * input; never a single-item socket's own piece, the gear a table unmakes). Cycle-scoped.
+     */
+    private static final CollectingRewardKind<Sink> INPUT_REFUND =
+            CollectingRewardKind.of(KIND_INPUT_REFUND, Sink.class, (sink, spec) -> {
+                if (!sink.acceptsCycleGrants()) {
+                    return;
+                }
+                double share = spec.doubleParam("share", 1.0);
+                if (share > 0.0 && Double.isFinite(share)) {
+                    sink.inputRefund(Math.min(1.0, share));
+                }
+            });
+
+    /**
+     * Register the four station kinds into {@code kinds} under {@link #OWNER}. The plugin hands it
      * the shared vocabulary once at setup; a test hands it the same before it drives a pass, since
      * that vocabulary is process-wide and a reset empties it. Registering again is a no-op, because
      * each kind is one instance.
@@ -135,6 +163,7 @@ public final class StationRewardKinds {
         kinds.register(KIND_EFFECT, OWNER, EFFECT);
         kinds.register(KIND_CONTRIBUTION, OWNER, CONTRIBUTION);
         kinds.register(KIND_OUTPUT_ITEMS, OWNER, OUTPUT_ITEMS);
+        kinds.register(KIND_INPUT_REFUND, OWNER, INPUT_REFUND);
     }
 
     @Nullable

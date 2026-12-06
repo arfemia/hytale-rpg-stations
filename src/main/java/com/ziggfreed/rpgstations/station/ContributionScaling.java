@@ -6,6 +6,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import com.ziggfreed.common.factor.FactorFormula;
+import com.ziggfreed.common.loot.FactorGate;
 import com.ziggfreed.rpgstations.asset.ContributionScale;
 
 /**
@@ -17,7 +18,9 @@ import com.ziggfreed.rpgstations.asset.ContributionScale;
  * reader-defaults to {@code 0} and a {@code Min <= 0} floor IS reachable, so a baseline tier is
  * authorable; and two floors sharing a {@code Min} resolve to the LAST authored one, matching every
  * other later-wins rule in this schema. The validator warns about the duplicate rather than letting
- * the resolution silently pick.
+ * the resolution silently pick. A floor's own {@code Conditions} are asked through the same lookup
+ * (zc's {@link FactorGate}: an unanswerable factor fails closed, a half-authored entry is skipped),
+ * and a floor they refuse is never reached.
  *
  * <p><b>The engine pre-scales.</b> {@code StationService} multiplies every per-cycle contribution
  * amount by this number BEFORE the cycle-completed event is dispatched, and the event carries the
@@ -55,8 +58,9 @@ public final class ContributionScaling {
                 continue;
             }
             double min = floor.effectiveMin();
-            // ">=" on the running best is what hands an equal-Min tie to the LAST authored floor.
-            if (value >= min && min >= reachedMin) {
+            // ">=" on the running best is what hands an equal-Min tie to the LAST authored floor. A floor whose
+            // own Conditions fail is passed over, so the worker is held on the next floor down they reach.
+            if (value >= min && min >= reachedMin && FactorGate.pass(floor.getConditions(), lookup::apply)) {
                 reachedMin = min;
                 reached = floor;
             }
