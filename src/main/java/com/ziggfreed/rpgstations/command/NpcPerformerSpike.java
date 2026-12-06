@@ -35,7 +35,7 @@ import com.hypixel.hytale.server.core.universe.Universe;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.npc.NPCPlugin;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import com.hypixel.hytale.server.npc.role.Role;
 import com.hypixel.hytale.server.npc.util.InventoryHelper;
 import com.ziggfreed.common.inventory.PlayerAccess;
@@ -47,7 +47,7 @@ import com.ziggfreed.rpgstations.util.Log;
  * Role NPC through {@code /rpgstations npcspike start [noserialize] | walk | stop | prop
  * <itemId|off> | clip <emoteId>}, so the maintainer can smoke the open scope-3 questions a Role
  * performer (as opposed to the shipped bare-{@code Holder} puppet) raises: does a cloned PLAYER
- * skin render on a walking {@link NPCEntity}? does its native {@code MotionControllerWalk} gait /
+ * skin render on a walking {@link NPCComponent} NPC? does its native {@code MotionControllerWalk} gait /
  * step-up beat the hand-rolled A* walker? is there really no nameplate / health bar / F-prompt /
  * crosshair target? how does the {@code NonSerialized}-on-NPC variant behave across a relog? does
  * the puppet's PROP technique (a {@code Hotbar} write) render a held item on the NPC? does the
@@ -94,7 +94,7 @@ import com.ziggfreed.rpgstations.util.Log;
  *       optional {@code initialAnimation} holder pre-seed), so this ensures one exists first (the
  *       "write" itself) via a plain {@code putComponent}, then fires
  *       {@link AnimationUtils#playAnimation} directly on {@code AnimationSlot.Emote} - NOT
- *       {@link NPCEntity#playAnimation}, the NPC's own convenience wrapper: its model-registered
+ *       the legacy {@code NPCEntity#playAnimation}, the NPC's own convenience wrapper: its model-registered
  *       gate does NOT exempt {@code AnimationSlot.Emote} the way {@code AnimationUtils
  *       .playAnimation}'s own gate explicitly does (source-verified, {@code NPCEntity.java:327}
  *       vs {@code AnimationUtils.java:68}), so a player-clone model (whose animation set will not
@@ -130,7 +130,7 @@ public final class NpcPerformerSpike {
     /** The refs a single player's spike spawn owns: the performer NPC and its optional walk marker. */
     private static final class Spawned {
         @Nullable
-        private NPCEntity npc;
+        private NPCComponent npc;
         @Nullable
         private Ref<EntityStore> npcRef;
         @Nullable
@@ -224,14 +224,14 @@ public final class NpcPerformerSpike {
         PlayerSkin skinClone = new PlayerSkin(skinComp.getPlayerSkin());
         Model model = CosmeticsModule.get().createModel(skinClone);
 
-        TriConsumer<NPCEntity, Holder<EntityStore>, Store<EntityStore>> preAdd = noSerialize
+        TriConsumer<NPCComponent, Holder<EntityStore>, Store<EntityStore>> preAdd = noSerialize
                 ? (npcEntity, holder, s) ->
                         holder.ensureComponent(EntityStore.REGISTRY.getNonSerializedComponentType())
                 : null;
 
         Spawned spawned = new Spawned();
         Vector3d leashSeed = new Vector3d(spawnPos);
-        TriConsumer<NPCEntity, Ref<EntityStore>, Store<EntityStore>> postSpawn = (npcEntity, ref, s) -> {
+        TriConsumer<NPCComponent, Ref<EntityStore>, Store<EntityStore>> postSpawn = (npcEntity, ref, s) -> {
             // Apply the cloned player skin (the /npc spawn --randommodel precedent, minus the
             // random-skin reload marker: ApplyRandomSkinPersistedComponent would re-roll a RANDOM
             // skin on reload and wipe our clone - whether the clone survives a chunk reload without
@@ -328,7 +328,7 @@ public final class NpcPerformerSpike {
         // Sweep fallback (feasibility 4d "SPIKE MERGE HARDENING" + decision 46): the per-player
         // map is empty after a server restart, so the DEFAULT (serialized) spawn variant leaves a
         // PERSISTED spike NPC with no tracking ref - it would strand forever. Despawn ANY entity
-        // whose NPCEntity role is the throwaway spike role, so a stale map never orphans one. A
+        // whose NPCComponent role is the throwaway spike role, so a stale map never orphans one. A
         // registered tag component would be gold-plating; the role-name match suffices for a
         // throwaway. Markers need no separate sweep: they are NonSerialized (they never survive
         // the restart that stales the map) and are torn down with the tracked owner above.
@@ -402,7 +402,7 @@ public final class NpcPerformerSpike {
                 store.putComponent(spawned.npcRef, ActiveAnimationComponent.getComponentType(), anim);
             }
             anim.setPlayingAnimation(AnimationSlot.Emote, trimmed);
-            // The packet: AnimationUtils directly, NOT NPCEntity#playAnimation - see the class
+            // The packet: AnimationUtils directly, NOT the legacy NPCEntity#playAnimation - see the class
             // javadoc's <li>clip</li> for why the NPC's own wrapper is the wrong choice here.
             AnimationUtils.playAnimation(spawned.npcRef, AnimationSlot.Emote, null, trimmed, true, store);
         } catch (Throwable t) {
@@ -415,7 +415,7 @@ public final class NpcPerformerSpike {
     }
 
     /**
-     * Despawns every {@link NPCEntity} in {@code store} whose role is {@link #ROLE_ID}, returning
+     * Despawns every {@link NPCComponent} NPC in {@code store} whose role is {@link #ROLE_ID}, returning
      * how many matched. Runs on the world thread (the caller is inside {@code world.execute}); the
      * removal is queued through the parallel iteration's {@code CommandBuffer} (the
      * {@code NPCCleanCommand} first-party precedent) and applied when the sweep completes, so a
@@ -425,8 +425,8 @@ public final class NpcPerformerSpike {
     private static int sweepStrandedPerformers(@Nonnull Store<EntityStore> store) {
         java.util.concurrent.atomic.AtomicInteger matched = new java.util.concurrent.atomic.AtomicInteger();
         try {
-            store.forEachEntityParallel(NPCEntity.getComponentType(), (index, chunk, cmdBuffer) -> {
-                NPCEntity npc = chunk.getComponent(index, NPCEntity.getComponentType());
+            store.forEachEntityParallel(NPCComponent.getComponentType(), (index, chunk, cmdBuffer) -> {
+                NPCComponent npc = chunk.getComponent(index, NPCComponent.getComponentType());
                 if (npc == null || !ROLE_ID.equals(npc.getRoleName())) {
                     return;
                 }

@@ -205,8 +205,11 @@ final class StationEntityMountController {
                     offset != null ? offset.getY() : null,
                     offset != null ? offset.getZ() : null);
             Vector3f attachmentOffset = new Vector3f(xyz[0], xyz[1], xyz[2]);
+            // Update 8's mounts have seats: the worker takes the anchor's driver seat, held at the offset
+            // rather than a model node, as MountInteraction mounts a one-seat entity.
             commandBuffer.addComponent(playerRef, MountedComponent.getComponentType(),
-                    MountedComponent.forEntity(anchorRef, attachmentOffset, MovementControllerType.Minecart));
+                    MountedComponent.forEntity(anchorRef, MountedComponent.DRIVER_SEAT_INDEX, null,
+                            attachmentOffset, MovementControllerType.Minecart));
             return true;
         } catch (Throwable t) {
             Log.warn("STATION entity mount attach failed: " + t.getMessage(), t);
