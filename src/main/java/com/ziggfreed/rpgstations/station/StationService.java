@@ -7426,8 +7426,9 @@ public final class StationService {
 
     /**
      * Where a break's drops go for the worker, in this order: their linked pile ({@code Intake.Link}) when its chunk is
-     * loaded, or its place in the world's saved queue ({@link StationIntakeQueue}) when it is not; then the loaded piles
-     * of theirs {@code Within} reaches, nearest first, the linked pile never twice.
+     * loaded, or its place in the world's saved queue ({@link StationIntakeQueue}) when it is not, or when the linked
+     * station stands emptied (the queue's next pass starts a new load in it); then the loaded piles of theirs
+     * {@code Within} reaches, nearest first, the linked pile never twice.
      */
     private record IntakePlan(@Nullable IntakeTarget linked, @Nullable LinkWait waiting,
             @Nonnull List<IntakeTarget> near) {
@@ -7442,10 +7443,12 @@ public final class StationService {
     /**
      * A linked pile whose chunk is not loaded: what it would take waits in {@code queue}, at most {@code max} items for
      * it ({@code Intake.Waits}, never past the custody's {@code MaxQuantity}). {@code tellKey} names the worker and pile
-     * for the lines told once.
+     * for the lines told once. {@code staging}: the pile's chunk is loaded and the station stands emptied, so what it
+     * takes waits only until the queue's next pass starts a new load in it (up to the custody's {@code MaxQuantity},
+     * with no line told for the wait).
      */
     private record LinkWait(@Nonnull StationIntakeQueue queue, int x, int y, int z, @Nonnull String stationId,
-            @Nonnull String actionId, int max, @Nonnull String tellKey) {
+            @Nonnull String actionId, int max, @Nonnull String tellKey, boolean staging) {
     }
 
     /**
@@ -7478,7 +7481,8 @@ public final class StationService {
      * otherwise only the linked pile and the remembered piles of this world are read, each by its block key (never a
      * scan of the world's sections), each action's {@code Within}, {@code Link} and {@code Waits} read at most once per
      * {@link StationIntakeMemo#WITHIN_TTL_MS} for the worker. A remembered pile whose chunk is not loaded is kept, never
-     * forgotten for that; one found emptied, gone or another's is forgotten.
+     * forgotten for that; one found emptied, gone or another's is forgotten. The link itself ends only when its
+     * station is found broken or no longer theirs ({@link LinkedPile#GONE}), never because the pile ran empty.
      */
     @Nonnull
     private IntakePlan intakePlan(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
@@ -7509,16 +7513,24 @@ public final class StationService {
             if (linked && worldUuid.equalsIgnoreCase(link.world())) {
                 linkedKey = StationAnchors.blockKey(worldUuid, link.x(), link.y(), link.z());
                 if (!sectionLoaded(world, link.x(), link.y(), link.z())) {
-                    waiting = linkWaitOf(store, playerRef, playerUuid, link, blockId, linkedKey);
+                    waiting = linkWaitOf(store, playerRef, playerUuid, link, blockId, linkedKey, false);
                 } else if (!sessionWorkingAt(linkedKey)) {
                     // A pile someone works is read by its session alone (a cycle's inputs sit in its ledger, so the
                     // pile may read empty mid-cycle): it neither takes this break nor ends the link.
                     StationCustodyClaim claim = custodyClaimAt(world, link.x(), link.y(), link.z());
-                    if (!pileStands(claim, playerUuid, link.station(), link.action())) {
-                        endLink(store, ref, playerRef, link);
-                    } else if (linkReaches(store, playerRef, playerUuid, claim.stationId, claim.actionId)) {
-                        linkedTarget = intakeTargetOf(store, playerRef, playerUuid, claim, blockId, at,
-                                link.x(), link.y(), link.z(), true);
+                    switch (linkedPileAt(world, claim, playerUuid, link.station(), link.action(),
+                            link.x(), link.y(), link.z())) {
+                        case GONE -> endLink(store, ref, playerRef, link);
+                        // An emptied station stays linked: what it takes starts a new load in it, staged in the
+                        // world's queue, whose delivery starts the load as a hand load does (deliverWaiting).
+                        case EMPTIED -> waiting = linkWaitOf(store, playerRef, playerUuid, link, blockId, linkedKey,
+                                true);
+                        case LOADED -> {
+                            if (linkReaches(store, playerRef, playerUuid, claim.stationId, claim.actionId)) {
+                                linkedTarget = intakeTargetOf(store, playerRef, playerUuid, claim, blockId, at,
+                                        link.x(), link.y(), link.z(), true);
+                            }
+                        }
                     }
                 }
             }
@@ -7557,15 +7569,37 @@ public final class StationService {
         }
     }
 
+    /** What a worker's pile at a station and action is, its chunk loaded ({@link #linkedPileAt}). */
+    private enum LinkedPile {
+        /** Their pile stands at that station and action, holding something. */
+        LOADED,
+        /**
+         * The station stands, emptied, and is still theirs: no pile stands in it, or only an empty one of theirs at that
+         * action. A link to it holds, and the next of what they break starts a new load in it.
+         */
+        EMPTIED,
+        /** The station is broken or changed, or another's pile (or theirs at another action) stands in it. */
+        GONE
+    }
+
     /**
-     * Does the claim stand as the worker's pile at that station and action: present, holding something and theirs? A
-     * pile emptied, broken, taken over or changed to another station or action does not.
+     * What the worker's pile at {@code stationId} and {@code actionId} is at the block, its chunk loaded, {@code claim}
+     * being the block's claim: a link ends only on {@link LinkedPile#GONE} (the station broken, or no longer theirs),
+     * never because the pile ran empty.
      */
-    private static boolean pileStands(@Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid,
-            @Nullable String stationId, @Nullable String actionId) {
-        return claim != null && claim.totalQuantity() > 0 && claim.ownerId.equals(playerUuid)
-                && claim.stationId.equalsIgnoreCase(String.valueOf(stationId))
-                && claim.actionId.equalsIgnoreCase(String.valueOf(actionId));
+    @Nonnull
+    private LinkedPile linkedPileAt(@Nonnull World world, @Nullable StationCustodyClaim claim, @Nonnull UUID playerUuid,
+            @Nullable String stationId, @Nullable String actionId, int x, int y, int z) {
+        if (claim != null) {
+            if (!claim.ownerId.equals(playerUuid) || !claim.stationId.equalsIgnoreCase(String.valueOf(stationId))
+                    || !claim.actionId.equalsIgnoreCase(String.valueOf(actionId))) {
+                return LinkedPile.GONE;
+            }
+            return claim.totalQuantity() > 0 ? LinkedPile.LOADED : LinkedPile.EMPTIED;
+        }
+        // No pile stands: the block itself says whether the station is still there.
+        return stationId != null && stationId.equalsIgnoreCase(stationIdForBlockItem(blockItemIdAt(world, x, y, z)))
+                ? LinkedPile.EMPTIED : LinkedPile.GONE;
     }
 
     /** Is the chunk section holding the block in memory (loaded), so its stash can be read? Never loads one. */
@@ -7606,12 +7640,13 @@ public final class StationService {
     /**
      * The waiting place for the worker's linked pile whose chunk is not loaded, or null when nothing may wait for it
      * now: the link does not reach the action, the action's {@code Waits} reads 0, the pile would not take the block's
-     * item even empty, or the worker's place in the queue is full.
+     * item even empty, or the worker's place in the queue is full. {@code staging}: the place for an emptied linked
+     * station whose chunk is loaded ({@link LinkWait#staging}), bounded by the custody's {@code MaxQuantity} alone.
      */
     @Nullable
     private LinkWait linkWaitOf(@Nonnull Store<EntityStore> store, @Nonnull PlayerRef playerRef,
             @Nonnull UUID playerUuid, @Nonnull StationLinkComponent link, @Nonnull String blockId,
-            @Nonnull String linkedKey) {
+            @Nonnull String linkedKey, boolean staging) {
         ResourceType<EntityStore, StationIntakeQueue> queueType = StationIntakeQueue.getResourceType();
         String stationId = link.station();
         String actionId = link.action();
@@ -7623,12 +7658,12 @@ public final class StationService {
         ActionResolver.ResolvedAction action = ActionResolver.resolve(asset, actionId);
         StationAsset.Work.Intake intake = action.getWork() != null ? action.getWork().getIntake() : null;
         Custody custody = action.getCustody();
-        if (intake == null || intake.getWaits() == null || custody == null) {
+        if (intake == null || custody == null || (!staging && intake.getWaits() == null)) {
             return null;
         }
-        int max = Math.min(custody.effectiveMaxQuantity(), intakeReading(playerUuid,
-                "waits|" + asset.getId() + "/" + action.getActionId(), intake.getWaits(),
-                () -> pressLookup(store, playerRef, asset, action, null)));
+        int max = staging ? custody.effectiveMaxQuantity() : Math.min(custody.effectiveMaxQuantity(),
+                intakeReading(playerUuid, "waits|" + asset.getId() + "/" + action.getActionId(), intake.getWaits(),
+                        () -> pressLookup(store, playerRef, asset, action, null)));
         StationIntakeQueue queue = store.getResource(queueType);
         if (max <= 0 || queue == null) {
             return null;
@@ -7653,7 +7688,8 @@ public final class StationService {
             }
             return null;
         }
-        return new LinkWait(queue, link.x(), link.y(), link.z(), asset.getId(), action.getActionId(), max, tellKey);
+        return new LinkWait(queue, link.x(), link.y(), link.z(), asset.getId(), action.getActionId(), max, tellKey,
+                staging);
     }
 
     /** End the worker's link to a pile found gone, saved with them, and tell them once. */
@@ -7825,9 +7861,10 @@ public final class StationService {
     }
 
     /**
-     * Keep what may wait of {@code stacks} for the worker's linked pile not loaded (plain stacks only, up to its
-     * waiting room) and answer the rest. Tells them once a login that their pile is not loaded and the items wait, and
-     * once (until the queue drains) when it is full.
+     * Keep what may wait of {@code stacks} for the worker's linked pile not loaded, or staged for a new load in their
+     * emptied linked station (plain stacks only, up to its waiting room), and answer the rest. Tells them once a login
+     * that their pile is not loaded and the items wait (never for a staged wait), and once (until the queue drains)
+     * when it is full.
      */
     @Nonnull
     private List<ItemStack> intoWaiting(@Nonnull LinkWait wait, @Nonnull UUID playerUuid,
@@ -7863,7 +7900,7 @@ public final class StationService {
             }
         }
         try {
-            if (kept && linkWaitTold.add(wait.tellKey())) {
+            if (kept && !wait.staging() && linkWaitTold.add(wait.tellKey())) {
                 toast(playerRef, RpgMsg.tr("ui.station.intake.link_waiting"));
             }
             if (!left.isEmpty() && wait.queue().room(playerUuid, wait.x(), wait.y(), wait.z(), wait.stationId(),
@@ -7923,9 +7960,10 @@ public final class StationService {
      * The per-world queue pass, riding the frame drain beside the unattended pass and on its interval: every entry of
      * this world's saved {@link StationIntakeQueue} whose pile's chunk is loaded is delivered. What its pile takes goes
      * into it for its worker (a pile that stands as theirs at the station and action it was sent to, through the
-     * placement router, as a break's drops would); what it cannot take, or all of it when the pile is gone, comes back
-     * to the worker, into their bag and at their feet past that, once they are in this world, told once; until then it
-     * keeps waiting, saved. Never throws into the drain.
+     * placement router, as a break's drops would), or into a new load in the worker's emptied linked station once they
+     * are in this world; what it cannot take, or all of it when the pile is gone, comes back to the worker, into their
+     * bag and at their feet past that, once they are in this world, told once; until then it keeps waiting, saved.
+     * Never throws into the drain.
      */
     private void tickIntakeQueue(@Nonnull World world, @Nonnull Store<EntityStore> store,
             @Nonnull CommandBuffer<EntityStore> commandBuffer) {
@@ -7959,8 +7997,10 @@ public final class StationService {
 
     /**
      * One entry whose pile's chunk is loaded: into the pile what it takes, back to the worker what it does not once
-     * they are in this world. Each item leaves the entry only for the place it lands, so nothing is counted twice and
-     * nothing is lost if a step throws.
+     * they are in this world. A station that stands emptied and is still the worker's linked one takes it as a new
+     * load once they are in this world, started as a hand load starts one ({@link #settleIntakeLoad}); until then it
+     * keeps waiting. Each item leaves the entry only for the place it lands, so nothing is counted twice and nothing is
+     * lost if a step throws.
      */
     private void deliverWaiting(@Nonnull World world, @Nonnull Store<EntityStore> store,
             @Nonnull CommandBuffer<EntityStore> commandBuffer, @Nonnull StationIntakeQueue.Waiting waiting) {
@@ -7968,13 +8008,44 @@ public final class StationService {
         if (owner == null) {
             return;
         }
-        String blockKey = StationAnchors.blockKey(String.valueOf(worldUuidOf(world)), waiting.x, waiting.y, waiting.z);
+        String worldUuid = String.valueOf(worldUuidOf(world));
+        String blockKey = StationAnchors.blockKey(worldUuid, waiting.x, waiting.y, waiting.z);
         if (sessionWorkingAt(blockKey)) {
             return; // a pile someone works is its session's (it may read empty mid-cycle): it keeps waiting
         }
         StationCustodyClaim claim = custodyClaimAt(world, waiting.x, waiting.y, waiting.z);
-        IntakeTarget target = pileStands(claim, owner, waiting.station, waiting.action) ? pileTargetOf(claim) : null;
+        Ref<EntityStore> ownerRef = playerRefIn(store, owner);
+        LinkedPile pile = linkedPileAt(world, claim, owner, waiting.station, waiting.action,
+                waiting.x, waiting.y, waiting.z);
+        StationLinkComponent link = ownerRef == null ? null : linkOf(store, ownerRef);
+        boolean linkedHere = link != null && link.isSet() && link.isAt(worldUuid, waiting.x, waiting.y, waiting.z)
+                && String.valueOf(link.station()).equalsIgnoreCase(String.valueOf(waiting.station))
+                && String.valueOf(link.action()).equalsIgnoreCase(String.valueOf(waiting.action));
+        IntakeTarget target = null;
+        boolean created = false;
+        if (pile == LinkedPile.LOADED) {
+            target = pileTargetOf(claim);
+        } else if (pile == LinkedPile.EMPTIED) {
+            if (ownerRef == null) {
+                return; // a new load is the worker's own, read of them as a hand load is: it keeps waiting, saved
+            }
+            if (linkedHere) {
+                if (claim == null && !atStashCap(world, waiting.x, waiting.y, waiting.z)) {
+                    claim = ensureClaimAt(world, owner, String.valueOf(waiting.station), String.valueOf(waiting.action),
+                            waiting.x, waiting.y, waiting.z);
+                    created = claim != null;
+                }
+                target = claim != null ? pileTargetOf(claim) : null;
+            }
+        } else if (linkedHere) {
+            // The station is broken or no longer theirs: the link ends, and what waited comes back to them below.
+            PlayerRef linkerRef = store.getComponent(ownerRef, PlayerRef.getComponentType());
+            if (linkerRef != null) {
+                endLink(store, ownerRef, linkerRef, link);
+            }
+        }
         if (target != null) {
+            int before = target.claim().totalQuantity();
             for (Map.Entry<String, Integer> item : new ArrayList<>(waiting.items().entrySet())) {
                 List<ItemStack> offered = stacksOf(item.getKey(), item.getValue());
                 if (offered.isEmpty()) {
@@ -7983,13 +8054,21 @@ public final class StationService {
                 int left = quantityOf(intoPile(target, owner, offered));
                 waiting.take(item.getKey(), item.getValue() - left);
             }
+            if (pile == LinkedPile.EMPTIED) {
+                if (target.claim().totalQuantity() > before) {
+                    settleIntakeLoad(world, store, ownerRef, target, blockKey, commandBuffer);
+                } else if (created) {
+                    removeStashAt(world, waiting.x, waiting.y, waiting.z); // nothing went in: no pile was started
+                }
+            }
+        } else if (created) {
+            removeStashAt(world, waiting.x, waiting.y, waiting.z);
         }
         String tellKey = owner + "|" + blockKey;
         if (waiting.isEmpty()) {
             linkFullTold.remove(tellKey);
             return;
         }
-        Ref<EntityStore> ownerRef = playerRefIn(store, owner);
         TransformComponent transform = ownerRef == null ? null
                 : store.getComponent(ownerRef, TransformComponent.getComponentType());
         if (transform == null) {
@@ -8027,6 +8106,31 @@ public final class StationService {
         Custody custody = action.getCustody();
         return custody == null ? null
                 : new IntakeTarget(claim, asset, action, custody, custody.effectiveSockets(), 0.0);
+    }
+
+    /**
+     * A load the queue started in the worker's emptied linked station, settled as a hand load settles one at the press:
+     * the pile remembered for the intake, the block flipped to its Loaded look, the load stamped for unattended work
+     * read of the worker ({@link #stampUnattendedLoad}), the block indexed for the unattended pass and its display prop
+     * spawned. Says nothing (the worker is away from the pile). Never throws.
+     */
+    private void settleIntakeLoad(@Nonnull World world, @Nonnull Store<EntityStore> store,
+            @Nonnull Ref<EntityStore> ownerRef, @Nonnull IntakeTarget target, @Nonnull String blockKey,
+            @Nonnull CommandBuffer<EntityStore> commandBuffer) {
+        try {
+            StationCustodyClaim claim = target.claim();
+            intakeRemember(claim.ownerId, blockKey, target.action());
+            flipCustodyState(world, claim.blockX, claim.blockY, claim.blockZ, target.custody(), true);
+            PlayerRef playerRef = store.getComponent(ownerRef, PlayerRef.getComponentType());
+            if (playerRef != null) {
+                stampUnattendedLoad(world, claim.blockX, claim.blockY, claim.blockZ, store, playerRef, target.asset(),
+                        target.action(), null);
+            }
+            registerUnattendedIfEnabled(blockKey, target.action());
+            respawnDisplayIfMissing(claim, blockKey, commandBuffer);
+        } catch (Throwable t) {
+            Log.fine("STATION intake load settle failed at " + blockKey + ": " + t.getMessage());
+        }
     }
 
     /** The worker's entity in this world's store, or null when they are offline, elsewhere or between worlds. */
