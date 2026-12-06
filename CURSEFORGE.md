@@ -4,7 +4,7 @@
 
 Place a station, load it and press F. Your character sits down and does the work in real time while you look around, and the results come out cycle by cycle. No menus. No instant crafting.
 
-It needs [Ziggfreed's CommonLib](https://www.curseforge.com/hytale/mods/ziggfreeds-commonlib) 3.0.0 or newer and a Hytale Update 7 (0.7.x) server. Nothing else.
+It needs [Ziggfreed's CommonLib](https://www.curseforge.com/hytale/mods/ziggfreeds-commonlib) 3.0.0 or newer and a Hytale Update 8 (0.8.x) server, and it won't load on Update 7. Nothing else.
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/5NFdZsUxHZ) [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/ziggfreed)
 
