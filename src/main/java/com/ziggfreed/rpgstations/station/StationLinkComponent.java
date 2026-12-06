@@ -20,8 +20,9 @@ import com.ziggfreed.rpgstations.util.Log;
  * A worker's linked pile ({@code Work.Intake.Link}), saved WITH the player (never on a record an older release
  * wrote): the world, the block and the station and action the pile stood at when they last loaded it by hand. One
  * link a worker; loading another pile at an action whose {@code Link} reads for them moves it, and the intake ends it
- * once it finds the pile gone ({@code StationService}). It is kept whatever the pile's chunk does, so a pile far away
- * stays linked while nobody is near it. Written only on the world thread of the worker's own world. Append a leaf,
+ * once it finds the station broken or no longer theirs ({@code StationService}); a station that runs empty stays
+ * linked, and what they break next starts a new load in it. It is kept whatever the pile's chunk does, so a pile far
+ * away stays linked while nobody is near it. Written only on the world thread of the worker's own world. Append a leaf,
  * never rename one. {@link #register} runs once at setup, before any world loads; {@link #install} attaches one to
  * every player as they connect.
  */
