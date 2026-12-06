@@ -1,0 +1,14 @@
+title = Stationsanzeige
+hint = Was das nächste Ritual hier dir zahlen kann und was es gezahlt hat.
+no_piece = Leg ein Teil auf die Station, um zu lesen, was es dir zahlen kann.
+nothing = Dieses Teil zahlt nichts, das du hier lesen kannst.
+odds_sure = {0}: {1, number}
+odds_range = {0}: {1, number} bis {2, number}
+odds_chance = {0}: bis zu {1, number}, in {2, number}% der Fälle
+odds_rare = {0}: bis zu {1, number}, in unter 0.1% der Fälle
+odds_note = Gelesen, wie du jetzt mit leerer Hand dastehst. Was du während der Arbeit hältst, zählt obendrauf.
+log_row = {1, number} {0}, {2, number}% Chance
+log_row_plain = {1, number} {0}
+log_row_rare = {1, number} {0}, unter 0.1% Chance
+log_empty = Hier noch nichts gefunden. Deine Funde stehen hier.
+hint_toast = Duck dich und drücke mit leerer Hand, um diese Station zu lesen.

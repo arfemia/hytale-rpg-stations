@@ -1,0 +1,14 @@
+title = İstasyon dökümü
+hint = Buradaki sıradaki ritüelin sana ne ödeyebileceği ve şimdiye dek ne ödediği.
+no_piece = Sana ne ödeyebileceğini okumak için istasyona bir parça koy.
+nothing = Bu parça, burada okuyabileceğin hiçbir şey ödemez.
+odds_sure = {0}: {1, number}
+odds_range = {0}: {1, number} ile {2, number} arası
+odds_chance = {0}: en fazla {1, number}, zamanın {2, number}%'inde
+odds_rare = {0}: en fazla {1, number}, zamanın 0.1%'inin altında
+odds_note = Şu an boş elle durduğun gibi okunur. Çalışırken elinde tuttuğun şey buna eklenir.
+log_row = {1, number} {0}, {2, number}% ihtimal
+log_row_plain = {1, number} {0}
+log_row_rare = {1, number} {0}, 0.1% ihtimalin altında
+log_empty = Burada henüz bir şey bulunmadı. Buluntuların burada listelenir.
+hint_toast = Bu istasyonu okumak için çömel ve boş elle bas.

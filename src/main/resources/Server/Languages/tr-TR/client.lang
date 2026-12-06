@@ -3,3 +3,4 @@
 # a client-owned one; {value} is a named placeholder the client itself fills. No em-dashes.
 
 itemTooltip.stats.DisenchantingProficiency = Büyü Bozma Ustalığı: {value}
+itemTooltip.stats.FieldSalvageReach = Saha Sökümü Menzili: {value} blok

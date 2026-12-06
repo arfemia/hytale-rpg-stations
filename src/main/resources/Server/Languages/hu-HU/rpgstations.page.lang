@@ -1,0 +1,14 @@
+title = Állomás kijelzője
+hint = Amit a következő itteni rituálé fizethet neked, és amit eddig fizetett.
+no_piece = Tegyél egy darabot az állomásra, hogy lásd, mit fizethet neked.
+nothing = Ez a darab semmit sem fizet, amit itt olvashatnál.
+odds_sure = {0}: {1, number}
+odds_range = {0}: {1, number} - {2, number}
+odds_chance = {0}: legfeljebb {1, number}, az idő {2, number}%-ában
+odds_rare = {0}: legfeljebb {1, number}, az idő kevesebb mint 0.1%-ában
+odds_note = Úgy olvasható, ahogy most állsz, üres kézzel. Amit munka közben tartasz, ráadásként számít.
+log_row = {1, number} {0}, {2, number}% esély
+log_row_plain = {1, number} {0}
+log_row_rare = {1, number} {0}, 0.1%-nál kisebb esély
+log_empty = Itt még nem találtál semmit. A leleteid itt listázódnak.
+hint_toast = Guggolj, és nyomd meg üres kézzel az állomás olvasásához.
