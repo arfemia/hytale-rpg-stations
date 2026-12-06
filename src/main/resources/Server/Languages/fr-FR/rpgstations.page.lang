@@ -1,0 +1,14 @@
+title = Relevé de la station
+hint = Ce que le prochain rituel ici peut vous rapporter, et ce qu'il a rapporté.
+no_piece = Posez une pièce sur la station pour lire ce qu'elle peut vous rapporter.
+nothing = Cette pièce ne rapporte rien que vous puissiez lire ici.
+odds_sure = {0} : {1, number}
+odds_range = {0} : {1, number} à {2, number}
+odds_chance = {0} : jusqu'à {1, number}, {2, number}% du temps
+odds_rare = {0} : jusqu'à {1, number}, moins de 0.1% du temps
+odds_note = Lu tel que vous êtes maintenant, la main vide. Ce que vous tenez pendant le travail compte en plus.
+log_row = {1, number} {0}, {2, number}% de chances
+log_row_plain = {1, number} {0}
+log_row_rare = {1, number} {0}, moins de 0.1% de chances
+log_empty = Rien trouvé ici pour l'instant. Vos trouvailles apparaîtront ici.
+hint_toast = Accroupissez-vous et appuyez la main vide pour lire cette station.

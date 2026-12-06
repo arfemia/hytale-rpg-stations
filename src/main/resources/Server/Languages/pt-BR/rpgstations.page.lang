@@ -1,0 +1,14 @@
+title = Leitura da estação
+hint = O que o próximo ritual aqui pode pagar a você, e o que já pagou.
+no_piece = Ponha uma peça na estação para ler o que ela pode pagar a você.
+nothing = Esta peça não paga nada que se possa ler aqui.
+odds_sure = {0}: {1, number}
+odds_range = {0}: {1, number} a {2, number}
+odds_chance = {0}: até {1, number}, em {2, number}% das vezes
+odds_rare = {0}: até {1, number}, em menos de 0.1% das vezes
+odds_note = Lido como você está agora, com a mão vazia. O que você segura enquanto trabalha conta por cima.
+log_row = {1, number} {0}, {2, number}% de chance
+log_row_plain = {1, number} {0}
+log_row_rare = {1, number} {0}, menos de 0.1% de chance
+log_empty = Nada encontrado aqui ainda. Seus achados aparecem aqui.
+hint_toast = Agache e pressione com a mão vazia para ler esta estação.
