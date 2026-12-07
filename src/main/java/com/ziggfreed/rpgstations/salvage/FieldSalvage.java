@@ -43,6 +43,7 @@ import com.ziggfreed.common.recipe.NativeRecipe;
 import com.ziggfreed.common.recipe.RecipeIndex;
 import com.ziggfreed.common.recipe.RecipeMaterial;
 import com.ziggfreed.common.stats.StatIndexCache;
+import com.ziggfreed.common.world.pull.LooseItemOwners;
 import com.ziggfreed.rpgstations.api.FactorContext;
 import com.ziggfreed.rpgstations.api.impl.FactorRegistryImpl;
 import com.ziggfreed.rpgstations.loot.OutputItemResolver;
@@ -57,13 +58,14 @@ import com.ziggfreed.rpgstations.util.Log;
  * Disenchanting Table's protect list refuses, is never offered.
  *
  * <p>Where a piece can come from: the player's hotbar and storage, and, for a player with {@link #REACH_STAT}, loose
- * items lying within that many blocks. Every salvage takes ONE piece and runs on the world thread in one step, so
- * nothing else can touch the stack between the check and the take: the piece is re-read from its slot (or its
- * ground entity) and must still be the item the player picked, then it is taken first (a failed take ends the
- * salvage with nothing given), then the return is handed over hotbar-first, then storage, then the ground at the
- * player's feet, so a full bag never loses a piece of the return. The bonus tables are rolled last and a failure
- * there loses only the bonus, never the piece or the return. A closed page, a logout or a stack moved or split
- * between the pick and the press ends in a refusal that took nothing.
+ * items lying within that many blocks, never one another player threw, dropped or spilled at their death
+ * ({@link #reachable}, asked when the page lists and again when it salvages). Every salvage takes ONE piece and runs
+ * on the world thread in one step, so nothing else can touch the stack between the check and the take: the piece is
+ * re-read from its slot (or its ground entity) and must still be the item the player picked, then it is taken first
+ * (a failed take ends the salvage with nothing given), then the return is handed over hotbar-first, then storage,
+ * then the ground at the player's feet, so a full bag never loses a piece of the return. The bonus tables are rolled
+ * last and a failure there loses only the bonus, never the piece or the return. A closed page, a logout or a stack
+ * moved or split between the pick and the press ends in a refusal that took nothing.
  */
 public final class FieldSalvage {
 
@@ -169,9 +171,10 @@ public final class FieldSalvage {
                 pieces.add(new Piece(false, slot, null, stack));
             }
         }
-        double reach = reachOf(store, ref);
+        PlayerRef taker = store.getComponent(ref, PlayerRef.getComponentType());
+        double reach = taker == null ? 0.0 : reachOf(store, ref);
         if (reach > 0.0) {
-            for (Ref<EntityStore> loose : looseWithin(store, ref, reach)) {
+            for (Ref<EntityStore> loose : looseWithin(store, ref, reach, taker.getUuid())) {
                 if (pieces.size() >= MAX_LISTED) {
                     break;
                 }
@@ -197,10 +200,13 @@ public final class FieldSalvage {
         return Double.isFinite(reach) ? Math.max(0.0, Math.min(REACH_CAP, reach)) : 0.0;
     }
 
-    /** The loose items within {@code reach} of the player, nearest first, that the game's own pickup would take. */
+    /**
+     * The loose items within {@code reach} of the player, nearest first, that {@code taker} may take from afar
+     * ({@link #reachable}); {@link #looseStack} then asks whether the game's own pickup would take each.
+     */
     @Nonnull
     private static List<Ref<EntityStore>> looseWithin(@Nonnull Store<EntityStore> store, @Nonnull Ref<EntityStore> ref,
-            double reach) {
+            double reach, @Nonnull UUID taker) {
         TransformComponent own = store.getComponent(ref, TransformComponent.getComponentType());
         SpatialResource<Ref<EntityStore>, EntityStore> items = store.getResource(
                 EntityModule.get().getItemSpatialResourceType());
@@ -210,7 +216,25 @@ public final class FieldSalvage {
         List<Ref<EntityStore>> found = new ArrayList<>(SpatialResource.getThreadLocalReferenceList());
         found.clear();
         items.getSpatialStructure().ordered(new Vector3d(own.getPosition()), reach, found);
-        return new ArrayList<>(found);
+        return reachable(found, taker);
+    }
+
+    /**
+     * The loose items of {@code found}, in order, that {@code taker} may take from afar: CommonLib's one rule for a
+     * remote reach ({@link LooseItemOwners#mayTake}), so an item another player threw, dropped or spilled at their
+     * death is left out, and an unmarked item or the taker's own is kept. Both the listing ({@link #candidates}) and
+     * the salvage itself ({@link #salvage}, at the moment it takes the piece) read loose items only through here, so a
+     * page left open never takes an item that is not the player's to take.
+     */
+    @Nonnull
+    static List<Ref<EntityStore>> reachable(@Nonnull List<Ref<EntityStore>> found, @Nonnull UUID taker) {
+        List<Ref<EntityStore>> kept = new ArrayList<>(found.size());
+        for (Ref<EntityStore> item : found) {
+            if (LooseItemOwners.mayTake(item, taker)) {
+                kept.add(item);
+            }
+        }
+        return kept;
     }
 
     /** The stack a loose item holds when the game's own pickup would take it, else null. */
@@ -258,7 +282,8 @@ public final class FieldSalvage {
         short slot = -1;
         if (ground) {
             double reach = reachOf(store, ref);
-            for (Ref<EntityStore> loose : reach > 0.0 ? looseWithin(store, ref, reach) : List.<Ref<EntityStore>>of()) {
+            for (Ref<EntityStore> loose : reach > 0.0 ? looseWithin(store, ref, reach, playerRef.getUuid())
+                    : List.<Ref<EntityStore>>of()) {
                 if (loose.getIndex() == where) {
                     entity = loose;
                 }

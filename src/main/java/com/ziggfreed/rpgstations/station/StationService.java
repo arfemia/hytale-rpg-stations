@@ -7481,7 +7481,8 @@ public final class StationService {
      * otherwise only the linked pile and the remembered piles of this world are read, each by its block key (never a
      * scan of the world's sections), each action's {@code Within}, {@code Link} and {@code Waits} read at most once per
      * {@link StationIntakeMemo#WITHIN_TTL_MS} for the worker. A remembered pile whose chunk is not loaded is kept, never
-     * forgotten for that; one found emptied, gone or another's is forgotten. The link itself ends only when its
+     * forgotten for that, and so is one a session works now (skipped this pass, as the linked pile is); one found
+     * emptied, gone or another's is forgotten. The link itself ends only when its
      * station is found broken or no longer theirs ({@link LinkedPile#GONE}), never because the pile ran empty.
      */
     @Nonnull
@@ -7548,6 +7549,9 @@ public final class StationService {
                 }
                 if (!sectionLoaded(world, c[0], c[1], c[2])) {
                     continue; // its chunk is not loaded: kept, never forgotten for that
+                }
+                if (sessionWorkingAt(key)) {
+                    continue; // worked now, read by its session alone (it may read empty mid-cycle): kept, skipped
                 }
                 StationCustodyClaim claim = custodyClaimAt(world, c[0], c[1], c[2]);
                 if (claim == null || claim.totalQuantity() <= 0 || !claim.ownerId.equals(playerUuid)) {
