@@ -15,7 +15,6 @@ import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.protocol.packets.interface_.Page;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
-import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.ui.Anchor;
 import com.hypixel.hytale.server.core.ui.ItemGridSlot;
@@ -27,6 +26,7 @@ import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 
 import com.ziggfreed.common.inventory.PlayerAccess;
+import com.ziggfreed.common.ui.ZigPage;
 import com.ziggfreed.common.ui.ZigRichButton;
 import com.ziggfreed.rpgstations.i18n.RpgMsg;
 import com.ziggfreed.rpgstations.pages.PickerCategories.Category;
@@ -64,7 +64,7 @@ import com.ziggfreed.rpgstations.util.Log;
  * infinite-loading trap this mod's own {@code investigate-before-deferring-ui-elements} memory
  * note warns about) - there is no partial-update path here, the page is a single-shot chooser.
  */
-public final class RpgStationPickerPage extends InteractiveCustomUIPage<RpgStationPickerPage.PickerEventData> {
+public final class RpgStationPickerPage extends ZigPage<RpgStationPickerPage.PickerEventData> {
 
     private static final String PAGE_TEMPLATE = "Pages/RpgStationPicker.ui";
     private static final String TAB_TEMPLATE = "Pages/RpgStationPickerTab.ui";

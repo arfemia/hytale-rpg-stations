@@ -20,7 +20,6 @@ import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.InteractionContext;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.pages.CustomUIPage;
-import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.modules.interaction.interaction.config.server.OpenCustomUIInteraction;
 import com.hypixel.hytale.server.core.ui.DropdownEntryInfo;
@@ -37,6 +36,7 @@ import com.ziggfreed.common.loot.LootRef;
 import com.ziggfreed.common.progress.gate.GateSpec;
 import com.ziggfreed.common.ui.SettingsUiUtil;
 import com.ziggfreed.common.ui.ZigFrame;
+import com.ziggfreed.common.ui.ZigPage;
 import com.ziggfreed.common.ui.kit.Hero;
 import com.ziggfreed.common.ui.kit.HeroPainter;
 import com.ziggfreed.rpgstations.api.FactorContext;
@@ -54,7 +54,7 @@ import com.ziggfreed.rpgstations.util.Log;
  * <p>Every exit answers the client: a refusal says why on the status line, a salvage repaints the list in place and
  * says what it gave. Every value the client sends is read again at the press ({@link FieldSalvage#salvage}).
  */
-public final class FieldSalvagePage extends InteractiveCustomUIPage<FieldSalvagePage.Event> {
+public final class FieldSalvagePage extends ZigPage<FieldSalvagePage.Event> {
 
     /** The page id a kit's {@code OpenCustomUI} names. */
     public static final String PAGE_ID = "RpgFieldSalvage";

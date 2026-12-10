@@ -14,13 +14,13 @@ import com.hypixel.hytale.protocol.packets.interface_.CustomUIEventBindingType;
 import com.hypixel.hytale.protocol.packets.interface_.Page;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
-import com.hypixel.hytale.server.core.entity.entities.player.pages.InteractiveCustomUIPage;
 import com.hypixel.hytale.server.core.ui.builder.EventData;
 import com.hypixel.hytale.server.core.ui.builder.UICommandBuilder;
 import com.hypixel.hytale.server.core.ui.builder.UIEventBuilder;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.ziggfreed.common.inventory.PlayerAccess;
+import com.ziggfreed.common.ui.ZigPage;
 import com.ziggfreed.rpgstations.i18n.RpgMsg;
 import com.ziggfreed.rpgstations.station.StationPages.SectionView;
 import com.ziggfreed.rpgstations.util.Log;
@@ -31,7 +31,7 @@ import com.ziggfreed.rpgstations.util.Log;
  * {@code StationPages.read}'s, so a pack's sections (odds lines, a finds log) show with no code here. Every exit
  * path closes the page, and nothing else can be pressed on it.
  */
-public final class RpgStationPage extends InteractiveCustomUIPage<RpgStationPage.PageEventData> {
+public final class RpgStationPage extends ZigPage<RpgStationPage.PageEventData> {
 
     private static final String PAGE_TEMPLATE = "Pages/RpgStationPage.ui";
     private static final String HEAD_TEMPLATE = "Pages/RpgStationPageHead.ui";
