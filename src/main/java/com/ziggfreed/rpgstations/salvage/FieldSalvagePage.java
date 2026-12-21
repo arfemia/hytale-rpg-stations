@@ -96,7 +96,7 @@ public final class FieldSalvagePage extends ZigPage<FieldSalvagePage.Event> {
     }
 
     @Override
-    public void build(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder cmd, @Nonnull UIEventBuilder events,
+    protected void buildPage(@Nonnull Ref<EntityStore> ref, @Nonnull UICommandBuilder cmd, @Nonnull UIEventBuilder events,
             @Nonnull Store<EntityStore> store) {
         cmd.append(PAGE_TEMPLATE);
         bind(events);
