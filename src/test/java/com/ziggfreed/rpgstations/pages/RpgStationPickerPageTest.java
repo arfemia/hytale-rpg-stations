@@ -132,8 +132,8 @@ public class RpgStationPickerPageTest {
         assertTrue(card.contains("Anchor: (Height: " + PickerCategories.CARD_BUTTON + ", Width: 596);"),
                 "the card's button");
         int lineGap = 4;
-        assertEquals(2, count(card, "Anchor: (Top: " + lineGap + ", Left: 84, Width: 512, Height: "
-                + (PickerCategories.CARD_LINE - lineGap) + ");"), "the cost line and the lock reason");
+        assertEquals(2, count(card, "Anchor: (Top: " + (lineGap + 1) + ", Left: 84, Width: 512, Bottom: "
+                + (PickerCategories.CARD_LINE - lineGap - 1 - 18) + ");"), "the cost line and the lock reason");
     }
 
     private static final Path PAGE_UI = Path.of("src/main/resources/Common/UI/Custom/Pages/RpgStationPicker.ui");
