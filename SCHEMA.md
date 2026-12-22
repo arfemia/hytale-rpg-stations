@@ -1149,6 +1149,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Factor` | `string` | `null` | The namespaced factor id to read. An id nobody can answer contributes 0 to the sum rather than voiding it, so an optional bonus stays optional. |
 | `Param` | `string` | `null` | Optional provider-interpreted argument, opaque here - whatever the factor's own owner documents (a stat id, an item id, a tag). Each term is read with its own Param, so one factor id can appear twice with different arguments. |
 | `Weight` | `double` | `null` | What one point of this factor is worth in the result. Omit for 1.0; author a fraction to make a factor a nudge, or a negative number to make it a penalty. |
+| `Most` | `double` | `null` | The most of this factor's reading that counts, before Weight: with Most 20, a reading of 35 counts as 20. It stays right when Weight changes. Omit for no limit. |
 
 <a id="type-factorformula"></a>
 ## FactorFormula
@@ -1183,6 +1184,7 @@ Every field is nullable and defaults to `null` unless its Default column reads *
 | `Trigger` | `string` | `null` | Which moment this roll answers to. The granting site names the moments it offers; omit to fire on that site's plain default moment. |
 | `Conditions` | array of [Condition](#type-condition) | `null` | Every entry must pass before the roll is considered. A factor nobody can answer shuts the gate, so a roll gated on an absent mod stays hidden. |
 | `Chance` | [FactorFormula](#type-factorformula) | `null` | The percentage chance the whole roll fires, rolled once. Base is the flat chance with no bonuses; each factor term adds its weighted reading; Clamp.Max is the ceiling a stacking bonus may never pass. Omit the whole group for a roll that always fires. |
+| `ChanceKey` | `string` | `null` | The localization key this roll's Chance reads under where a talent's or a rank's numbers are listed, such as "Rare find: {0}", with {0} the chance. Write the key without a suffix. Words shipped under the key plus .one_in read the chance as the whole number N of "1 in N" instead, and words under the key plus .percent read a fraction as a percent. It changes nothing about when the roll fires. Unauthored, the chance reads under the plain label. |
 | `Ladder` | [Ladder](#field-roll-ladder) | `null` | Tiers over a summed factor value; the highest reached floor pays out ON TOP of the top-level Grants. |
 | `Grants` | [LootGrants](#type-lootgrants) | `null` | What this roll hands over whenever its gates passed, whether or not a ladder floor was also reached. |
 | `Cue` | `string` | `null` | An opaque celebration id the granting site plays (a sound, a toast). With no Grants beside it, it always plays on the hit; with Grants beside it, only once they actually produced something. |
