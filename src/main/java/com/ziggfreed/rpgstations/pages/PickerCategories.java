@@ -38,7 +38,7 @@ public final class PickerCategories {
     /** The gap over the hint. */
     static final int HINT_TOP = 4;
 
-    /** The hint's height: two lines at most. */
+    /** The hint's height: room for two lines. */
     static final int HINT_HEIGHT = 40;
 
     /** The gap over the list. */
@@ -47,7 +47,7 @@ public final class PickerCategories {
     /** A card's button. */
     static final int CARD_BUTTON = 76;
 
-    /** A line under a card's button (its cost line, its lock reason): the 4 gap over it and its 20. */
+    /** A line under a card's button (its cost line, its lock reason), one line of words: the 5 over it, its 18 and the 1 under it. */
     static final int CARD_LINE = 24;
 
     /** The gap under every card. */
@@ -65,7 +65,10 @@ public final class PickerCategories {
     private PickerCategories() {
     }
 
-    /** One card's height: its button, a line for each of its cost line and its lock reason it shows, its gap. */
+    /**
+     * One card's height: its button, a line for each of its cost line and its lock reason it shows, its gap. A line
+     * that wraps makes the card taller than this, and the list scrolls.
+     */
     static int cardHeight(@Nonnull Category c) {
         return CARD_BUTTON + (c.costLine() != null ? CARD_LINE : 0) + (c.locked() ? CARD_LINE : 0) + CARD_GAP;
     }
