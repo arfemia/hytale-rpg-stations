@@ -44,11 +44,11 @@ $C.@PageOverlay {
           Style: (...$F.@ZigTitleLabelStyle, HorizontalAlignment: Center);
         }
 
-        // Two lines at most in the column's whole width, so a longer translation wraps once.
+        // Room for two lines in the column's whole width.
         Label #RpgStationPickerHint {
           Text: "";
           Anchor: (Top: 4, Height: 40);
-          Style: (...$ZX.@ZigBodyStyle, HorizontalAlignment: Center, Wrap: true, WrapMaxLines: 2);
+          Style: (...$ZX.@ZigBodyStyle, HorizontalAlignment: Center, Wrap: true);
         }
 
         // The recipe list - one full-width card per output category, appended here from
