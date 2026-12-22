@@ -1,5 +1,5 @@
 // The station PAGE: the readout a worker opens at a station with a crouched press and an empty hand. A title, one
-// line of hint, then the sections an extension added to the action (RpgStationPage.java appends each section's
+// or two lines of hint, then the sections an extension added to the action (RpgStationPage.java appends each section's
 // heading from RpgStationPageHead.ui and each of its lines from RpgStationPageLine.ui into the list below). The
 // odds and the finds log are lines of text, so one page shows any pack's sections.
 //
@@ -34,7 +34,7 @@ $C.@PageOverlay {
         Label #RpgStationPageHint {
           Text: "";
           Anchor: (Top: 4, Height: 40);
-          Style: (...$ZX.@ZigBodyStyle, HorizontalAlignment: Center, Wrap: true, WrapMaxLines: 2);
+          Style: (...$ZX.@ZigBodyStyle, HorizontalAlignment: Center, Wrap: true);
         }
 
         // The sections, appended from RpgStationPage#build: a heading, then its lines. TopScrolling stacks them

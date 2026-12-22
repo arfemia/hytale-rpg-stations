@@ -16,9 +16,9 @@
 // caption and the lock reason the caption in the danger tone. Every colour and size is a CommonLib
 // token or type step.
 //
-// HEIGHTS are fixed, so the page can size its box from its cards (PickerCategories.boxHeight, which
-// RpgStationPickerPageTest holds to these numbers): the button 76, each line under it 4 + 20, the gap
-// under the card 10. A shown line is one line with an ellipsis.
+// HEIGHTS: the page sizes its box from its cards (PickerCategories.boxHeight, which RpgStationPickerPageTest
+// holds to these numbers): the button 76, each line under it 24 (5 above and 1 below one 18 line), the gap
+// under the card 10. A longer line wraps and grows its card, and the list scrolls to it.
 //
 // Texture/measurement notes, checked against the client's own modding texture set (Assets.zip
 // Common/UI/Custom/Common/**, which is what "../Common/..." resolves to from here):
@@ -42,8 +42,8 @@ $ZK = "../Common/ZigTokens.ui";
 $ZX = "../Common/ZigText.ui";
 $ZS = "../Common/ZigStyles.ui";
 
-@RpgStationPickerTabCostStyle = LabelStyle(...$ZX.@ZigCaptionStyle, HorizontalAlignment: Start, Wrap: true, WrapMaxLines: 1);
-@RpgStationPickerTabLockStyle = LabelStyle(...$ZX.@ZigCaptionStyle, TextColor: $ZK.@ZigToneDangerText, HorizontalAlignment: Start, Wrap: true, WrapMaxLines: 1);
+@RpgStationPickerTabCostStyle = LabelStyle(...$ZX.@ZigCaptionStyle, HorizontalAlignment: Start, Wrap: true);
+@RpgStationPickerTabLockStyle = LabelStyle(...$ZX.@ZigCaptionStyle, TextColor: $ZK.@ZigToneDangerText, HorizontalAlignment: Start, Wrap: true);
 
 @RpgStationPickerIconGridStyle = ItemGridStyle(
   SlotSize: 64,
@@ -96,14 +96,14 @@ Group #RpgStationPickerTab {
   // resolvable cost line. Indented to clear the icon column above it.
   Label #Cost {
     Text: "";
-    Anchor: (Top: 4, Left: 84, Width: 512, Height: 20);
+    Anchor: (Top: 5, Left: 84, Width: 512, Bottom: 1);
     Style: @RpgStationPickerTabCostStyle;
     Visible: false;
   }
 
   Label #LockReason {
     Text: "";
-    Anchor: (Top: 4, Left: 84, Width: 512, Height: 20);
+    Anchor: (Top: 5, Left: 84, Width: 512, Bottom: 1);
     Style: @RpgStationPickerTabLockStyle;
     Visible: false;
   }
