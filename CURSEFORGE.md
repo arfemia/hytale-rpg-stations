@@ -69,6 +69,8 @@ A mod can turn finished cycles into its own rewards through events, with no depe
 2. Drop the RPG Stations jar into the same folder.
 3. Restart the server.
 
+Playing singleplayer in a world you already have? Open its Mods tab and turn both mods on. Hytale leaves a newly added mod off in an existing world, while a dedicated server turns it on by itself.
+
 ## Links & Support
 
 - [Source, docs and issues on GitHub](https://github.com/arfemia/hytale-rpg-stations)
