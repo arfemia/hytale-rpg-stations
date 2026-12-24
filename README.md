@@ -31,6 +31,9 @@ one hard dependency - drop its jar into your server's `Mods/` folder first, then
 Stations jar into the same folder and restart. See
 [Getting Started](docs/getting-started.md) for the full walkthrough.
 
+In a singleplayer world that already exists, enable both jars in that world's Mods tab: Hytale leaves a
+newly added mod off there. A dedicated server enables it by itself.
+
 ## Build from source
 
 ```powershell
